@@ -4,7 +4,18 @@ import type { obtenerContexto } from "@/lib/sesion";
 import { leerConfigHogar } from "@/lib/hogar";
 import * as anthropic from "./anthropic";
 import * as openai from "./openai";
-import { LecturaComprobante, LecturaExtracto, mensajeComprobante, sistemaComprobante, sistemaExtracto, type ContextoLectura } from "./esquemas";
+import {
+  CategorizacionMovimientos,
+  LecturaComprobante,
+  LecturaExtracto,
+  mensajeCategorizacion,
+  mensajeComprobante,
+  sistemaCategorizacion,
+  sistemaComprobante,
+  sistemaExtracto,
+  type ContextoCategorizacion,
+  type ContextoLectura,
+} from "./esquemas";
 import { leerIntegracion } from "@/lib/integraciones/servidor";
 import { llaveDe, NOMBRE_PROVEEDOR, resolverIa, type ConfigIa, type Entorno } from "./proveedores";
 import { ErrorIa, RespuestaCortada, type Archivo, type PeticionEstructurada, type UsoIa } from "./tipos";
@@ -15,7 +26,7 @@ import { ErrorIa, RespuestaCortada, type Archivo, type PeticionEstructurada, typ
  * en Configuración → Hogar.
  */
 
-export { LecturaComprobante, LecturaExtracto, type ContextoLectura } from "./esquemas";
+export { CategorizacionMovimientos, LecturaComprobante, LecturaExtracto, type ContextoCategorizacion, type ContextoLectura } from "./esquemas";
 export type { Archivo, UsoIa } from "./tipos";
 export type { ConfigIa } from "./proveedores";
 
@@ -117,4 +128,22 @@ export async function leerExtracto(ia: ConfigIa, pdf: Archivo, hoy: string, alUs
     if (e instanceof RespuestaCortada) throw new ErrorIa("El extracto es demasiado largo: divídelo por meses e impórtalo por partes.");
     throw e;
   }
+}
+
+/** Propone categoría para movimientos ya leídos (descripción + tipo). Un solo pedido para toda la lista. */
+export async function categorizarMovimientos(
+  ia: ConfigIa,
+  items: { descripcion: string; tipo: "gasto" | "ingreso" }[],
+  contexto: ContextoCategorizacion,
+  alUsar?: (uso: UsoIa) => void,
+): Promise<CategorizacionMovimientos> {
+  return pedir(ia, {
+    alUsar,
+    sistema: sistemaCategorizacion(contexto),
+    texto: mensajeCategorizacion(items),
+    esquema: CategorizacionMovimientos,
+    nombre: "categorizacion_movimientos",
+    maxTokens: 8000,
+    esfuerzoBajo: true,
+  });
 }

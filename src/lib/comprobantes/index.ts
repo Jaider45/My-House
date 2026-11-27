@@ -66,13 +66,25 @@ export function reglaPara(comercio: string, reglas: ReglaComercio[]): ReglaComer
     .sort((a, b) => b.patron.length - a.patron.length)[0];
 }
 
+/**
+ * Palabras con que los bancos envuelven al comercio («COMPRA EN», «PAGO PSE», «TRANSF A»…). No identifican a nadie:
+ * un patrón «pago pse» mandaría todos los pagos PSE a la misma categoría.
+ */
+const RUIDO = new Set(
+  (
+    "compra compras pago pagos pse abono abonos transferencia transf trans traslado retiro retiros cargo cargos debito " +
+    "credito automatico automatica domiciliacion consignacion deposito recibido recibida enviado enviada avance cuota nro num ref referencia comp tarj tarjeta " +
+    "pos web internet app movil virtual canal sucursal oficina cajero atm ach nacional internacional por con del los las " +
+    "para que una sas ltda cia s a de en el la y a"
+  ).split(" "),
+);
+
+/** Palabra que identifica: 3+ letras, o corta con letras y números («D1», «3B»). */
+const significativa = (p: string) => !RUIDO.has(p) && !/^\d+$/.test(p) && (p.length > 2 || (/\d/.test(p) && /[a-z]/.test(p)));
+
 /** Patrón para aprender una regla a partir del comercio: las dos primeras palabras significativas. */
 export function patronDe(comercio: string): string {
-  return clave(comercio)
-    .split(" ")
-    .filter((p) => p.length > 2 && !/^\d+$/.test(p))
-    .slice(0, 2)
-    .join(" ");
+  return clave(comercio).split(" ").filter(significativa).slice(0, 2).join(" ");
 }
 
 /**

@@ -12,6 +12,7 @@ import { mesDe } from "@/lib/fechas";
 import { z } from "zod";
 import { aplicarPar, conciliar, confirmarPendiente } from "@/lib/conciliacion/servidor";
 import type { Movimiento } from "@/lib/ingesta";
+import { aprenderCategorias } from "@/lib/categorizacion/servidor";
 
 type Ctx = Awaited<ReturnType<typeof obtenerContexto>>;
 
@@ -82,6 +83,10 @@ export async function guardarMovimiento(_: Estado, datos: FormData): Promise<Est
       .is("category_id", null)
       .eq("tipo", m.tipo)
       .eq("comercio", m.comercio);
+  }
+  // Corregir la categoría enseña: la próxima vez ese comercio sale con ella (importador y «Categorizar»).
+  if (id && m.comercio && m.category_id && m.tipo !== "transferencia") {
+    await aprenderCategorias(ctx, [{ descripcion: m.comercio, category_id: m.category_id }]);
   }
   refrescar();
   redirect(`/movimientos?mes=${mesDe(r.movimiento.fecha)}`);

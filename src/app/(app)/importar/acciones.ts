@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { obtenerContexto } from "@/lib/sesion";
 import { idDe, mensajeError, NO_ENCONTRADO, SOLO_LECTURA, type Estado } from "@/lib/acciones";
-import { clasificar, huellas, normalizarDescripcion, type Clasificacion, type FilaLeida } from "@/lib/importacion";
+import { clasificar, huellas, type Clasificacion, type FilaLeida } from "@/lib/importacion";
+import type { Sugerencia } from "@/lib/categorizacion";
+import { aprenderCategorias, sugerirCategorias } from "@/lib/categorizacion/servidor";
 import { validarMovimiento } from "@/lib/ingesta";
 import { hoy, sumarDias } from "@/lib/fechas";
 import { IaNoConfigurada, iaDelHogar, leerExtracto, type UsoIa } from "@/lib/ia";
@@ -31,9 +33,12 @@ const mapeo = z.object({
   gastosNegativos: z.boolean(),
 });
 
-export type Analisis = { error?: string; estados?: Clasificacion[]; sugerencias?: (string | null)[] };
+export type Analisis = { error?: string; estados?: Clasificacion[]; sugerencias?: (Sugerencia | null)[] };
 
-/** Clasifica cada fila (nuevo / duplicado / posible) y sugiere categoría por comercios ya categorizados. */
+/**
+ * Clasifica cada fila (nuevo / duplicado / posible) y sugiere categoría con las reglas del hogar, su historial y
+ * las reglas generales. Sin IA: responde al instante; la IA va aparte (`categorizarConIa`).
+ */
 export async function analizarImportacion(entrada: { cuentaId: string; filas: FilaLeida[] }): Promise<Analisis> {
   const r = z.object({ cuentaId: z.uuid(), filas: z.array(fila).min(1).max(MAX_FILAS) }).safeParse(entrada);
   if (!r.success) return { error: "El archivo no tiene filas válidas." };
@@ -41,7 +46,7 @@ export async function analizarImportacion(entrada: { cuentaId: string; filas: Fi
   const ctx = await obtenerContexto();
 
   const fechas = filas.map((f) => f.fecha).sort();
-  const [existentes, historial, hashes] = await Promise.all([
+  const [existentes, sugeridas, hashes] = await Promise.all([
     ctx.supabase
       .from("transactions")
       .select("fecha, monto, tipo, import_hash, origen")
@@ -49,30 +54,28 @@ export async function analizarImportacion(entrada: { cuentaId: string; filas: Fi
       .gte("fecha", sumarDias(fechas[0], -2))
       .lte("fecha", sumarDias(fechas[fechas.length - 1], 2))
       .limit(20_000),
-    ctx.supabase
-      .from("transactions")
-      .select("comercio, category_id")
-      .not("comercio", "is", null)
-      .not("category_id", "is", null)
-      .order("fecha", { ascending: false })
-      .limit(3000),
+    sugerirCategorias(ctx, filas, { conIa: false }),
     huellas(cuentaId, filas),
   ]);
   if (existentes.error) return { error: mensajeError(existentes.error) };
 
-  const categoriaPorComercio = new Map<string, string>();
-  for (const h of historial.data ?? []) {
-    const clave = normalizarDescripcion(h.comercio!);
-    if (!categoriaPorComercio.has(clave)) categoriaPorComercio.set(clave, h.category_id!);
-  }
-
-  return {
-    estados: clasificar(filas, hashes, existentes.data),
-    sugerencias: filas.map((f) => categoriaPorComercio.get(normalizarDescripcion(f.descripcion)) ?? null),
-  };
+  return { estados: clasificar(filas, hashes, existentes.data), sugerencias: sugeridas.sugerencias };
 }
 
-export type Resultado = { error?: string; importadas?: number; duplicadas?: number };
+const pendiente = z.object({ descripcion: z.string().max(200), tipo: z.enum(["ingreso", "gasto"]) });
+
+/** Pide a la IA categoría para las filas que ninguna regla resolvió (las repetidas van una sola vez). */
+export async function categorizarConIa(entrada: { filas: { descripcion: string; tipo: "ingreso" | "gasto" }[] }): Promise<{ sugerencias?: (Sugerencia | null)[]; aviso?: string; error?: string }> {
+  const r = z.object({ filas: z.array(pendiente).min(1).max(MAX_FILAS) }).safeParse(entrada);
+  if (!r.success) return { error: "No hay movimientos para categorizar." };
+  const ctx = await obtenerContexto();
+  if (!ctx.puedeEditar) return { error: SOLO_LECTURA };
+  const res = await sugerirCategorias(ctx, r.data.filas, { conIa: true });
+  if (res.ia === "no_configurada") return { error: new IaNoConfigurada().message };
+  return { sugerencias: res.sugerencias, aviso: res.aviso };
+}
+
+export type Resultado = { error?: string; importadas?: number; duplicadas?: number; reglas?: number };
 
 /**
  * Importa las filas marcadas. Recibe TODAS las filas del archivo para calcular las huellas igual que en el
@@ -84,6 +87,8 @@ export async function importarMovimientos(entrada: {
   archivo: string;
   mapeo: z.infer<typeof mapeo>;
   filas: (FilaLeida & { incluir: boolean; category_id: string | null })[];
+  /** Recordar las categorías elegidas como reglas del comercio. */
+  aprender?: boolean;
 }): Promise<Resultado> {
   const r = z
     .object({
@@ -91,6 +96,7 @@ export async function importarMovimientos(entrada: {
       archivo: z.string().trim().min(1).max(200),
       mapeo,
       filas: z.array(fila.extend({ incluir: z.boolean(), category_id: z.uuid().nullable() })).min(1).max(MAX_FILAS),
+      aprender: z.boolean().optional(),
     })
     .safeParse(entrada);
   if (!r.success) return { error: "Datos de importación inválidos." };
@@ -139,11 +145,18 @@ export async function importarMovimientos(entrada: {
     ctx.supabase.from("accounts").update({ mapeo_csv: r.data.mapeo }).eq("id", cuentaId),
   ]);
   if (!importadas) await ctx.supabase.from("import_batches").delete().eq("id", lote.id);
+  const reglas =
+    importadas && r.data.aprender !== false
+      ? await aprenderCategorias(
+          ctx,
+          elegidas.flatMap(({ f }) => (f.category_id && f.descripcion ? [{ descripcion: f.descripcion, category_id: f.category_id }] : [])),
+        )
+      : 0;
 
   revalidatePath("/importar");
   revalidatePath("/movimientos");
   revalidatePath("/");
-  return { importadas, duplicadas };
+  return { importadas, duplicadas, reglas };
 }
 
 export async function deshacerLote(_: Estado, datos: FormData): Promise<Estado> {

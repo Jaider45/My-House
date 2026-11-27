@@ -76,7 +76,14 @@ describe("reglas de comercio", () => {
 
   it("el patrón aprendido son las dos primeras palabras significativas", () => {
     expect(patronDe("Veterinaria Patitas S.A.S. #123")).toBe("veterinaria patitas");
-    expect(patronDe("D1 Tienda 455")).toBe("tienda");
+    expect(patronDe("D1 Tienda 455")).toBe("d1 tienda");
+  });
+
+  it("ignora lo que agrega el banco alrededor del comercio", () => {
+    expect(patronDe("PAGO PSE EPM SERVICIOS")).toBe("epm servicios");
+    expect(patronDe("COMPRA EN ÉXITO LAURELES")).toBe("exito laureles");
+    expect(patronDe("ABONO NÓMINA EMPRESA XYZ")).toBe("nomina empresa");
+    expect(patronDe("COMPRA POS 1234")).toBe("");
   });
 });
 

@@ -39,6 +39,39 @@ export const LecturaExtracto = z.object({
 });
 export type LecturaExtracto = z.infer<typeof LecturaExtracto>;
 
+export const CategorizacionMovimientos = z.object({
+  items: z
+    .array(
+      z.object({
+        indice: z.number().int().describe("El número del movimiento en la lista"),
+        categoria: z.string().nullable().describe("Exactamente una de las categorías dadas para su tipo, o null si ninguna encaja o no sabes qué es"),
+        confianza: z.number().int().describe("0 a 100: qué tan seguro estás de la categoría"),
+      }),
+    )
+    .describe("Un elemento por cada movimiento de la lista"),
+});
+export type CategorizacionMovimientos = z.infer<typeof CategorizacionMovimientos>;
+
+export type ContextoCategorizacion = {
+  gasto: string[];
+  ingreso: string[];
+  /** Lo que la familia ya enseñó («netflix → Entretenimiento»): sirve de ejemplo. */
+  ejemplos: string[];
+  hogar?: string;
+};
+
+export const sistemaCategorizacion = (c: ContextoCategorizacion) =>
+  `Clasificas movimientos de extractos bancarios de un hogar en Colombia en las categorías del hogar.
+Las descripciones vienen como las escribe el banco: abreviadas, en mayúsculas, con prefijos como «COMPRA EN», «PAGO PSE», «TRANSF» o códigos. Reconoce el comercio detrás (EPM = servicios públicos, D1/Ara/Éxito/Olímpica = mercado, Terpel/Primax = gasolina, Uber/Didi = transporte, Netflix/Spotify = suscripciones…).
+Categorías de gasto: ${c.gasto.join(", ")}.
+Categorías de ingreso: ${c.ingreso.join(", ")}.
+Usa solo una categoría del tipo del movimiento, escrita exactamente como aparece. Si no reconoces el comercio, responde null con confianza baja: es mejor dejarlo sin categoría que adivinar.${c.ejemplos.length ? `
+Así ha categorizado la familia (patrón → categoría), síguelo:
+${c.ejemplos.join("\n")}` : ""}${c.hogar ? `\n${c.hogar}` : ""}`;
+
+export const mensajeCategorizacion = (items: { descripcion: string; tipo: "gasto" | "ingreso" }[]) =>
+  `Categoriza estos movimientos (número | tipo | descripción):\n${items.map((m, i) => `${i} | ${m.tipo} | ${m.descripcion}`).join("\n")}`;
+
 export type ContextoLectura = {
   hoy: string;
   categorias: string[];

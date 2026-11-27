@@ -393,6 +393,9 @@ sección Admin SaaS del lienzo «My House — Pantallas webapp», `project/Admin
     operativo, 503 falla, sin detalles (el motivo va al log). Resultado cacheado 60 s por instancia, 8 s de límite por
     chequeo. Correo sin enviar nada: una llave Resend de solo envío responde `restricted_api_key` (401) = operativa.
     IA operativa si al menos un proveedor conectado responde. `/api/salud` resume todo (503 si algo falla).
+    En la nube (2026-11-12): un monitor por componente y página `status.myhousecol.co`; Pagos pausado hasta conectar
+    Wompi. Detalle, límites del plan gratuito y la idea pendiente de monitorear funciones (movimientos, registro,
+    soporte) en `docs/DESPLIEGUE.md` §2.2.
 
 47. Guías interactivas (rama `feat/recorrido`). `src/lib/guias` (puro): catálogo de guías (bienvenida, cuenta, gasto,
     ver movimiento, revisar, importar, deuda, pago fijo, recordatorio, presupuesto, meta, renta, asistente, invitar,
@@ -429,6 +432,21 @@ sección Admin SaaS del lienzo «My House — Pantallas webapp», `project/Admin
     sin videos ni taller en vivo (no existen). Renta DIAN: tarjeta por persona, «Qué hacer ahora» y reporte para el
     contador (la exportación sigue pendiente: la tarjeta lo dice e invita al contador). Tablas con `relative` en su
     contenedor con scroll: un `sr-only` absoluto se salía y daba scroll horizontal a toda la página.
+
+49. Categorización automática (`src/lib/categorizacion`, puro; `servidor.ts` carga y llama la IA). Orden: regla del
+    hogar (`merchant_rules`) → historial (categoría más votada del mismo comercio o de su patrón, sin lo del cron de
+    pagos fijos) → reglas globales → IA. Solo se propone una categoría de la clase del tipo (gasto ↔ gasto). La IA
+    (`categorizarMovimientos`, solo texto) recibe los comercios sin sugerencia agrupados por patrón (máx. 150 por
+    pedido) y las reglas del hogar como ejemplos; se acepta si la confianza ≥ `ia_umbral`. Cupo: `reservar_uso_ia`
+    tipo `categorizacion` (migración `categorizacion_ia`): cuenta para el tope técnico y el de US$, **no** para las
+    lecturas del plan (`comprobantes_mes` solo cuenta comprobante y extracto). Aprender (`aprenderCategorias`,
+    `reglasPorAprender`): por patrón la categoría más elegida; la última corrección reemplaza la regla. Se aprende al
+    importar (casilla «Recordar mis categorías»), al aplicar «Categorizar» y al editar la categoría de un movimiento.
+    `patronDe` ignora lo que agrega el banco («COMPRA EN», «PAGO PSE», «DEBITO AUTOMATICO»…) y acepta «D1».
+    Importador: analizar responde con reglas al instante y, si hay IA, la pide aparte para lo que quedó vacío; cambiar
+    la categoría de una fila la copia a las del mismo comercio que la persona no tocó. Movimientos → Por revisar:
+    «Categorizar» propone por comercio (1000 sin categoría más recientes), la persona confirma y se aplica solo a lo
+    que sigue sin categoría.
 
 ## Entorno local: problemas conocidos
 - Si el disco se llena mientras Docker descarga imágenes, pueden quedar archivos de 0 bytes en las capas
