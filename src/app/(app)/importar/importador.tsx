@@ -7,11 +7,13 @@ import { formatearCOP } from "@/lib/dinero";
 import { formatearFecha } from "@/lib/fechas";
 import { opcionesCategoria, type Categoria } from "@/lib/categorias";
 import { detectarEncabezado, formatoPara, leerFilas, sugerirMapeo, type Clasificacion, type FormatoExtracto, type Mapeo } from "@/lib/importacion";
-import { analizarImportacion, importarMovimientos, leerExtractoPdf } from "./acciones";
+import { claveAgrupar, ETIQUETA_FUENTE, type Fuente, type Sugerencia } from "@/lib/categorizacion";
+import { analizarImportacion, categorizarConIa, importarMovimientos, leerExtractoPdf } from "./acciones";
 
 type Cuenta = { id: string; nombre: string; mapeo_csv: Mapeo | null };
 type Archivo = { nombre: string; columnas: string[]; filas: Record<string, string>[] };
-type Revision = { estado: Clasificacion; incluir: boolean; category_id: string | null };
+/** `fuente`: de dónde salió la categoría (null = la eligió la persona o no hay). `tocada`: la cambió la persona. */
+type Revision = { estado: Clasificacion; incluir: boolean; category_id: string | null; fuente: Fuente | null; confianza?: number; tocada: boolean };
 
 const ETIQUETA: Record<Clasificacion, { texto: string; clase: string }> = {
   nuevo: { texto: "Nuevo", clase: "bg-ok-fondo text-ok-tinta" },
@@ -56,7 +58,18 @@ function aObjetos(texto: string, saltar: number): Omit<Archivo, "nombre"> {
   };
 }
 
-export function Importador({ cuentas, categorias, formatos = [] }: { cuentas: Cuenta[]; categorias: Categoria[]; formatos?: FormatoExtracto[] }) {
+export function Importador({
+  cuentas,
+  categorias,
+  formatos = [],
+  iaDisponible = false,
+}: {
+  cuentas: Cuenta[];
+  categorias: Categoria[];
+  formatos?: FormatoExtracto[];
+  /** Hay un proveedor de IA conectado: al revisar, lo que ninguna regla resolvió se categoriza con IA. */
+  iaDisponible?: boolean;
+}) {
   const [cuentaId, setCuentaId] = useState(cuentas[0]?.id ?? "");
   const [texto, setTexto] = useState<{ nombre: string; contenido: string }>();
   const [saltar, setSaltar] = useState(0);
@@ -64,6 +77,8 @@ export function Importador({ cuentas, categorias, formatos = [] }: { cuentas: Cu
   const [revision, setRevision] = useState<Revision[]>();
   const [mensaje, setMensaje] = useState<{ tipo: "error" | "ok"; texto: string }>();
   const [pendiente, iniciar] = useTransition();
+  const [pensando, iniciarIa] = useTransition();
+  const [aprender, setAprender] = useState(true);
 
   const archivo = useMemo<Archivo | undefined>(() => (texto ? { nombre: texto.nombre, ...aObjetos(texto.contenido, saltar) } : undefined), [texto, saltar]);
   const lectura = useMemo(() => (archivo && mapeo ? leerFilas(archivo.filas, mapeo) : undefined), [archivo, mapeo]);
@@ -126,8 +141,61 @@ export function Importador({ cuentas, categorias, formatos = [] }: { cuentas: Cu
     iniciar(async () => {
       const r = await analizarImportacion({ cuentaId, filas: lectura.validas });
       if (r.error || !r.estados) return setMensaje({ tipo: "error", texto: r.error ?? "No se pudo analizar." });
-      setRevision(r.estados.map((estado, i) => ({ estado, incluir: estado === "nuevo", category_id: r.sugerencias?.[i] ?? null })));
+      const nueva = r.estados.map((estado, i) => {
+        const s = r.sugerencias?.[i];
+        return { estado, incluir: estado === "nuevo", category_id: s?.category_id ?? null, fuente: s?.fuente ?? null, confianza: s?.confianza, tocada: false };
+      });
+      setRevision(nueva);
+      if (iaDisponible) categorizarConModelo(nueva);
     });
+  }
+
+  /** Filas por importar sin categoría ni cambio de la persona: lo que se le pregunta a la IA. */
+  const faltantes = (rs: Revision[]) => rs.map((r, i) => i).filter((i) => rs[i].estado !== "duplicado" && !rs[i].category_id && !rs[i].tocada);
+
+  function categorizarConModelo(actual: Revision[] | undefined = revision) {
+    if (!lectura || !actual) return;
+    const indices = faltantes(actual);
+    if (!indices.length) return;
+    iniciarIa(async () => {
+      const r = await categorizarConIa({ filas: indices.map((i) => ({ descripcion: lectura.validas[i].descripcion, tipo: lectura.validas[i].tipo })) });
+      if (r.error || !r.sugerencias) return setMensaje({ tipo: "error", texto: r.error ?? "No pude categorizar con IA." });
+      const porFila = new Map<number, Sugerencia>();
+      indices.forEach((fila, j) => {
+        const s = r.sugerencias![j];
+        if (s) porFila.set(fila, s);
+      });
+      // Solo se llenan las que siguen vacías: si la persona eligió algo mientras la IA pensaba, eso manda.
+      setRevision((rs) =>
+        rs?.map((x, i) => {
+          const s = porFila.get(i);
+          return s && !x.category_id && !x.tocada ? { ...x, category_id: s.category_id, fuente: s.fuente, confianza: s.confianza } : x;
+        }),
+      );
+      const n = porFila.size;
+      setMensaje({
+        tipo: "ok",
+        texto: `${n ? `La IA categorizó ${n} de ${indices.length} movimientos sin regla.` : "La IA no reconoció con seguridad los movimientos sin regla: elígelos tú."}${r.aviso ? ` ${r.aviso}` : ""}`,
+      });
+    });
+  }
+
+  /**
+   * Elegir la categoría de una fila la aplica también a las del mismo comercio que la persona no ha tocado
+   * («NETFLIX.COM» de tres meses se corrige una vez).
+   */
+  function elegirCategoria(i: number, category_id: string | null) {
+    if (!lectura) return;
+    const clave = claveAgrupar(lectura.validas[i]);
+    setRevision((rs) =>
+      rs?.map((r, j) =>
+        j === i
+          ? { ...r, category_id, fuente: null, confianza: undefined, tocada: true }
+          : !r.tocada && r.estado !== "duplicado" && claveAgrupar(lectura.validas[j]) === clave
+            ? { ...r, category_id, fuente: null, confianza: undefined }
+            : r,
+      ),
+    );
   }
 
   function importar() {
@@ -140,9 +208,13 @@ export function Importador({ cuentas, categorias, formatos = [] }: { cuentas: Cu
         filas: lectura.validas.map((f, i) => ({ ...f, incluir: revision[i].incluir, category_id: revision[i].category_id })),
         banco: formatoPara(archivo.columnas, formatos)?.banco ?? null,
         invalidas: lectura.errores.length,
+        aprender,
       });
       if (r.error) return setMensaje({ tipo: "error", texto: r.error });
-      setMensaje({ tipo: "ok", texto: `Importados ${r.importadas} movimientos. ${r.duplicadas} filas no se importaron.` });
+      setMensaje({
+        tipo: "ok",
+        texto: `Importados ${r.importadas} movimientos. ${r.duplicadas} filas no se importaron.${r.reglas ? ` Aprendí ${r.reglas} ${r.reglas === 1 ? "comercio nuevo" : "comercios nuevos"}: la próxima vez saldrán categorizados.` : ""}`,
+      });
       setRevision(undefined);
       setTexto(undefined);
     });
@@ -165,6 +237,8 @@ export function Importador({ cuentas, categorias, formatos = [] }: { cuentas: Cu
     incluidas: revision.filter((r) => r.incluir).length,
     duplicadas: revision.filter((r) => r.estado === "duplicado").length,
     posibles: revision.filter((r) => r.estado === "posible").length,
+    sinCategoria: revision.filter((r) => r.incluir && !r.category_id).length,
+    porFuente: revision.filter((r) => r.incluir && r.fuente).length,
   };
   const actualizar = (i: number, cambio: Partial<Revision>) => setRevision((rs) => rs?.map((r, j) => (j === i ? { ...r, ...cambio } : r)));
 
@@ -254,8 +328,23 @@ export function Importador({ cuentas, categorias, formatos = [] }: { cuentas: Cu
         <Tarjeta titulo="3. Revisar e importar">
           <p className="mb-3 text-sm">
             <strong>{resumen.incluidas}</strong> por importar · {resumen.duplicadas} ya importados · {resumen.posibles} posibles duplicados
-            (desmarcados: parecen registros manuales; márquelos si son distintos).
+            (desmarcados: parecen registros manuales; márcalos si son distintos).
           </p>
+          <div className="mb-3 space-y-2 rounded-xl bg-pista p-3 text-sm">
+            <p>
+              {resumen.porFuente} categorizados solos · <strong>{resumen.sinCategoria}</strong> sin categoría.
+              {pensando && " La IA está revisando los que no tienen regla…"}
+            </p>
+            {iaDisponible && !pensando && faltantes(revision).length > 0 && (
+              <Boton type="button" variante="secundario" onClick={() => categorizarConModelo()} disabled={pendiente} className="min-h-9 px-3 text-xs">
+                Categorizar con IA ({faltantes(revision).length})
+              </Boton>
+            )}
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="size-5 accent-monte" checked={aprender} onChange={(e) => setAprender(e.target.checked)} />
+              Recordar mis categorías para los próximos extractos
+            </label>
+          </div>
           <ul className="max-h-[60vh] divide-y divide-divisor overflow-y-auto">
             {lectura.validas.map((f, i) => {
               const r = revision[i];
@@ -281,10 +370,16 @@ export function Importador({ cuentas, categorias, formatos = [] }: { cuentas: Cu
                   </div>
                   <div className="flex items-center gap-2 pl-7">
                     <span className={`rounded-full px-2 py-0.5 text-[11px] ${ETIQUETA[r.estado].clase}`}>{ETIQUETA[r.estado].texto}</span>
+                    {r.estado !== "duplicado" && r.fuente && r.category_id && (
+                      <span className="rounded-full bg-pista px-2 py-0.5 text-[11px] text-cuerpo" title="De dónde salió la categoría">
+                        {ETIQUETA_FUENTE[r.fuente]}
+                        {r.confianza != null && ` ${r.confianza} %`}
+                      </span>
+                    )}
                     {r.estado !== "duplicado" && (
                       <select
                         value={r.category_id ?? ""}
-                        onChange={(e) => actualizar(i, { category_id: e.target.value || null })}
+                        onChange={(e) => elegirCategoria(i, e.target.value || null)}
                         className="min-h-8 min-w-0 flex-1 rounded-lg border border-control bg-transparent px-2 text-xs"
                         aria-label="Categoría"
                       >
@@ -301,7 +396,7 @@ export function Importador({ cuentas, categorias, formatos = [] }: { cuentas: Cu
               );
             })}
           </ul>
-          <Boton type="button" onClick={importar} disabled={pendiente || !resumen.incluidas} className="mt-3 w-full">
+          <Boton type="button" onClick={importar} disabled={pendiente || pensando || !resumen.incluidas} className="mt-3 w-full">
             {pendiente ? "Importando…" : `Importar ${resumen.incluidas} movimientos`}
           </Boton>
         </Tarjeta>

@@ -20,7 +20,7 @@ Abierta a muchas familias y contadores, con planes, cobro en línea y una consol
 ![PWA](https://img.shields.io/badge/PWA-instalable-5A0FC8?logo=pwa&logoColor=white)
 
 [Qué es](#-qué-es-my-house) ·
-[Novedades de esta rama](#-novedades-de-esta-rama) ·
+[Novedades](#-novedades) ·
 [Funciones](#-funciones) ·
 [Capturas](#-capturas) ·
 [Cómo funciona](#-cómo-funciona) ·
@@ -32,8 +32,6 @@ Abierta a muchas familias y contadores, con planes, cobro en línea y una consol
 
 </div>
 
-> **Rama `feat/consola-diseno`**: el diseño «App», pagos dentro de la app y la consola del equipo al día con el diseño Admin SaaS. Parte de `main`; lo que cambia frente a `main` está en
-> [Novedades de esta rama](#-novedades-de-esta-rama). Cuando se fusione, este README se reemplaza por uno que reúne todas las ramas.
 
 ---
 
@@ -55,7 +53,7 @@ hoy se abre como **SaaS** para muchas familias y para los contadores que las aco
 Interfaz en español (tuteo), locale `es-CO`, pesos colombianos con punto de miles. El módulo tributario es
 intercambiable por país; Colombia es el primero.
 
-## 🆕 Novedades de esta rama
+## 🆕 Novedades
 
 ### 🎨 Diseño «App» del lienzo
 - **Navegación agrupada:** Inicio, Movimientos y Asistente; **Pagos** (pagos fijos, deudas, recordatorios),
@@ -122,6 +120,28 @@ intercambiable por país; Colombia es el primero.
   **parámetros DIAN** con más detalle.
 - **App:** Configuración en pestañas (Hogar, Miembros, Personas a cargo, Categorías, Seguridad, Privacidad, Plan),
   cierre de sesión tras N días sin uso.
+### 🔗 Pagos que no se duplican (deudas y pagos fijos)
+- **Registrar en la categoría Deudas** muestra «¿Qué deuda estás pagando?» con la cuota de cada una; al elegirla se
+  llenan monto y concepto. Está en Registrar, en el formulario completo y en «Por revisar» del asistente.
+- **El asistente reconoce la deuda y el pago fijo** por su nombre (también si le escribes «es la cuota de…»).
+- **Conciliación** (`src/lib/conciliacion`): antes de crear un movimiento busca el pago fijo pendiente o el
+  movimiento ya registrado que es el mismo pago.
+  - Si hay un pago fijo pendiente, lo **marca como pagado** con el monto real y el soporte.
+  - Si ya estaba registrado, lo **liga** a la deuda o al pago fijo en lugar de repetirlo.
+  - Funciona igual desde Registrar, el asistente, «Marcar como pagado» y «Abonar» en Deudas.
+- **Reglas para emparejar:**
+  - Con la deuda dicha, se acepta otro monto (los intereses cambian la cuota).
+  - Con el mismo nombre, hasta 15 % de diferencia.
+  - Con solo la categoría, el monto exacto (una compra de mercado de otro valor no confirma el pago fijo de mercado).
+
+### 🧩 Inicio personalizable
+- Botón **«Personalizar»** en Inicio: cada persona arma el suyo (se guarda en su perfil; el de los demás no cambia).
+- **5 plantillas:** Resumen general, Ahorro y rendimiento, Deudas, Control del gasto y Colchón y tranquilidad.
+- **18 indicadores** (hasta 9 a la vez), entre ellos: deuda pendiente, cuotas del mes, carga de deuda, «libres de
+  deudas», tarjetas usadas, plata disponible, meses cubiertos, tasa de ahorro, ahorrado en metas, costo de vida,
+  costo por persona y gasto esencial.
+- **8 secciones** que se ordenan: accesos, aviso DIAN, gráfico, próximos pagos, top de categorías, deudas, metas
+  y Academia. Solo se consulta a la base lo que se muestra.
 
 ## ✨ Funciones
 
@@ -132,6 +152,7 @@ intercambiable por país; Colombia es el primero.
 ### 💸 Movimientos
 - **Registro rápido** desde el botón central: monto, categorías frecuentes y última cuenta usada.
 - **Registrar en una ventana** con tres modos: escribirlo, foto o PDF al asistente y WhatsApp (pronto).
+- **Sin duplicados:** al pagar una deuda o un pago fijo se confirma el pendiente en lugar de crear otro.
 - **Sin conexión:** lo que registras sin señal se guarda en el celular y se envía solo al volver, sin duplicarse.
 - Ingresos, gastos y **transferencias** entre cuentas (el pago de la tarjeta no se cuenta dos veces).
 - Ámbito **personal o negocio** (trabajo independiente), con filtro en la lista.
@@ -165,7 +186,7 @@ intercambiable por país; Colombia es el primero.
 
 ### 📊 Tablero, presupuesto y metas
 - Ingresos, gastos **fijos frente a variables**, gráfico de 12 meses y próximos pagos.
-- **Inicio** con 6 indicadores, accesos rápidos y top 5 de categorías con semáforo.
+- **Inicio a tu gusto:** 5 plantillas, 18 indicadores y 8 secciones que cada persona elige y ordena.
 - **Costo por persona**, contando a las personas a cargo.
 - **Número mínimo del hogar:** fijos + variables esenciales + cuota de imprevistos (configurable).
 - **Presupuesto** por categoría con pronóstico de cierre, **deudas** con su avance y **metas de ahorro**.
@@ -259,6 +280,16 @@ intercambiable por país; Colombia es el primero.
 
 Datos de demostración (`node scripts/sembrar-demo.mjs`).
 
+### Pagos sin duplicar e Inicio personalizable
+
+| Inicio con la plantilla «Deudas» | Personaliza tu Inicio |
+| :---: | :---: |
+| ![Inicio con indicadores de deudas, tarjetas y plata disponible](docs/capturas/inicio-deudas.png) | ![Editor de Inicio: plantillas, indicadores elegidos y los que se pueden agregar](docs/capturas/personalizar-inicio.png) |
+
+| Registrar la cuota de una deuda |
+| :---: |
+| ![Registrar con la categoría Deudas: elegir la deuda llena la cuota y el concepto](docs/capturas/registrar-deuda.png) |
+
 ### Diseño «App»
 
 | Inicio | Academia |
@@ -297,10 +328,11 @@ flowchart TD
     D -- "Del banco" --> G["📥 Extracto CSV o PDF<br/>sin duplicados"]
     D -- "Cada mes" --> H["🔁 Pago fijo<br/>se programa solo"]
 
-    E --> I["📊 Tablero del mes<br/>costo de vida y número mínimo"]
-    F --> I
+    E --> K["🔗 Conciliación<br/>¿ya era un pago fijo o una cuota?"]
+    F --> K
+    H --> K
+    K --> I["📊 Inicio a tu gusto<br/>costo de vida y número mínimo"]
     G --> I
-    H --> I
 
     I --> J["🚦 Renta DIAN<br/>topes, plazo y dependientes"]
     J --> L["🧮 Contador<br/>semáforo de sus clientes"]
@@ -420,6 +452,7 @@ My House/
 │   │   │                        deudas, recordatorios, metas, renta DIAN, clientes, ayuda y configuración
 │   │   │   ├── @modal/          Registrar abierto como ventana sobre la pantalla actual
 │   │   │   ├── academia/        Rutas de lecciones, repaso y glosario
+│   │   │   ├── panel/           Editor de Inicio (plantillas, indicadores y secciones)
 │   │   ├── (legal)/             Términos y política de privacidad
 │   │   ├── consola/             Consola del equipo de My House (acceso con 2FA y panel)
 │   │   ├── api/                 Webhooks (Wompi, WhatsApp, Resend), crons (avisos, cobros) y salud
@@ -440,6 +473,8 @@ My House/
 │   │   ├── academia/ · registro/  Lecciones y sugerencias al registrar
 │   │   ├── trm/                 TRM del día (datos.gov.co)
 │   │   ├── whatsapp/ · ofertas/ · plataforma/  WhatsApp, banners y ajustes de la plataforma
+│   │   ├── conciliacion/        ¿Este pago ya era un pago fijo o una cuota registrada?
+│   │   ├── panel/               Plantillas e indicadores del Inicio de cada persona
 │   │   └── integraciones/ · salud/ · legal/
 │   └── proxy.ts                 Sesión, 2FA, consola y mantenimiento
 ├── supabase/
@@ -486,6 +521,7 @@ asistente con IA, personas a cargo y registro sin conexión.
 
 - **Pruebas unitarias** de los cálculos: montos, fechas, número mínimo, presupuesto, deudas, metas, topes UVT,
   dependientes, duplicados de importación, decisiones del asistente, planes, avisos, guías y correos
+  (más la conciliación de pagos y las plantillas del Inicio)
 .
 - **Adaptadores de IA** probados con los SDK reales de Anthropic y OpenAI contra una API simulada local.
 - **Pruebas contra Postgres real:** aislamiento entre hogares, roles, límites de los planes, permisos de la consola

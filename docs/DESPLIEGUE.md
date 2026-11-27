@@ -159,6 +159,49 @@ conexión). Lo mismo para Resend, WhatsApp, Anthropic y OpenAI. Las variables de
 6. Factura electrónica: falta elegir el proveedor (Alegra, Factus u otro con API). Mientras tanto los cobros quedan
    con factura «Pendiente» en la consola.
 
+### 2.2 Monitores y página de estado (Better Stack)
+
+Configurado el 2026-11-12. Página pública: <https://status.myhousecol.co> (también `my-house.betteruptime.com`), equipo
+`t633643` de Better Stack. La consola la enlaza en **Sistema** con `ESTADO_URL` (Production y Preview en Vercel; como
+toda variable, aplica desde el siguiente despliegue).
+
+**Monitores** (tipo *status*: caído si no responde 2xx; cada 3 min desde us/eu/as/au, 15 s de límite, 60 s de
+confirmación, alerta por correo):
+
+| Monitor | URL | Estado |
+| --- | --- | --- |
+| My House · App | `/api/salud/app` | activo |
+| My House · Base de datos | `/api/salud/base` | activo |
+| My House · Inicio de sesión | `/api/salud/auth` | activo |
+| My House · Archivos | `/api/salud/archivos` | activo |
+| My House · Correo | `/api/salud/correo` | activo |
+| My House · Asistente IA | `/api/salud/ia` | activo |
+| My House · Pagos | `/api/salud/pagos` | **pausado**: responde 503 mientras Wompi no esté conectado |
+| my-house-woad.vercel.app/ingresar | `/ingresar` | activo (repite a App; candidato a borrar) |
+
+No hay monitor para `/api/salud` (resumen): repite a los demás y hoy responde 503 por Pagos.
+
+**Página de estado**: sección *Aplicación* (App, Inicio de sesión, Base de datos) y *Servicios* (Archivos, Correo,
+Asistente IA), con barra de disponibilidad diaria, zona horaria Bogotá, tema claro y contacto `/ayuda`. Los nombres
+públicos van sin el prefijo «My House ·». El porcentaje de disponibilidad arranca bajo porque los 90 días de historia
+previos a la creación cuentan como «sin monitorear».
+
+**Al conectar Wompi**: confirmar que `/api/salud/pagos` responde 200, reanudar su monitor y agregarlo a *Servicios*.
+
+**Límites del plan gratuito**: ~10 monitores (se usan 8); no deja activar la suscripción de visitantes ni ocultar la
+página de buscadores (la página solo muestra estados, ningún dato de hogares). Better Stack no permite crear una
+página de estado por API/MCP: se crea en el panel y luego se configura.
+
+**Pendiente — monitorear funciones** (movimientos, registro, soporte, importación, cobros). Dos opciones:
+1. *Recomendada*: chequeos por función en `/api/salud/<funcion>`, de solo lectura, que prueban lo que la pantalla
+   necesita: movimientos (lectura de `transactions` y las RPC del registro rápido), registro (Auth acepta registros,
+   captcha configurado, existe `crear_hogar`), soporte (tabla de tickets y `crear_ticket`, correo conectado para avisar
+   respuestas). Un monitor por función y una sección *Funciones* en la página. Barato y sin escribir datos.
+2. Pruebas de punta a punta con un usuario de prueba (monitores Playwright de Better Stack: entrar, registrar y borrar
+   un movimiento, abrir un ticket). Es lo más fiel, pero es de pago, exige un hogar de prueba excluido de métricas y
+   cobros, y escribe en producción cada pocos minutos.
+Con más de 2 funciones nuevas hay que borrar el monitor de `/ingresar` o subir de plan.
+
 ## 3. Primer uso
 
 **Consola del equipo (`/consola`).** Para entrar tú primero, crea tu cuenta en `/registro` y dale el rol de superadmin

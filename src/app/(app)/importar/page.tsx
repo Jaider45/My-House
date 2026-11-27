@@ -3,6 +3,7 @@ import { obtenerContexto } from "@/lib/sesion";
 import { cargarCatalogos } from "@/lib/catalogos";
 import { formatearFecha } from "@/lib/fechas";
 import type { Mapeo } from "@/lib/importacion";
+import { iaDelHogar } from "@/lib/ia";
 import { deshacerLote } from "./acciones";
 import { Importador } from "./importador";
 import { FormularioAccion } from "@/components/ui/formulario-accion";
@@ -27,7 +28,7 @@ export default function Importar() {
 async function Contenido() {
   const ctx = await obtenerContexto();
   if (!ctx.puedeEditar) return <Aviso>Tu rol es de solo lectura.</Aviso>;
-  const [catalogos, { data: cuentas }, { data: lotes }, { data: formatos }] = await Promise.all([
+  const [catalogos, { data: cuentas }, { data: lotes }, { data: formatos }, ia] = await Promise.all([
     cargarCatalogos(ctx),
     ctx.supabase.from("accounts").select("id, nombre, mapeo_csv").eq("archivada", false).order("created_at"),
     ctx.supabase
@@ -36,6 +37,7 @@ async function Contenido() {
       .order("created_at", { ascending: false })
       .limit(10),
     ctx.supabase.from("formatos_extracto").select("banco, encabezados, mapeo").eq("pais", ctx.hogar.pais),
+    iaDelHogar(ctx),
   ]);
 
   if (!cuentas?.length) {
@@ -53,12 +55,14 @@ async function Contenido() {
     <div className="space-y-4">
       <p className="text-sm text-tenue">
         Descarga el extracto desde la banca en línea, en PDF (el formato habitual) o CSV. Se detectan los movimientos que
-        ya estaban (aunque los extractos se solapen) y se recuerda el formato de cada cuenta.
+        ya estaban (aunque los extractos se solapen), se recuerda el formato de cada cuenta y las categorías salen de tus
+        reglas, de lo que ya categorizaste y, si falta, de la IA. Lo que corrijas se aprende para el próximo extracto.
       </p>
       <Importador
         cuentas={cuentas.map((c) => ({ ...c, mapeo_csv: c.mapeo_csv as Mapeo | null }))}
         categorias={catalogos.categorias}
         formatos={(formatos ?? []).map((f) => ({ ...f, mapeo: f.mapeo as Mapeo }))}
+        iaDisponible={!!ia}
       />
       <Tarjeta titulo="Importaciones recientes" guia="importaciones">
         {lotes?.length ? (

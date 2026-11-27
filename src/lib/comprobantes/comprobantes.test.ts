@@ -76,7 +76,14 @@ describe("reglas de comercio", () => {
 
   it("el patrón aprendido son las dos primeras palabras significativas", () => {
     expect(patronDe("Veterinaria Patitas S.A.S. #123")).toBe("veterinaria patitas");
-    expect(patronDe("D1 Tienda 455")).toBe("tienda");
+    expect(patronDe("D1 Tienda 455")).toBe("d1 tienda");
+  });
+
+  it("ignora lo que agrega el banco alrededor del comercio", () => {
+    expect(patronDe("PAGO PSE EPM SERVICIOS")).toBe("epm servicios");
+    expect(patronDe("COMPRA EN ÉXITO LAURELES")).toBe("exito laureles");
+    expect(patronDe("ABONO NÓMINA EMPRESA XYZ")).toBe("nomina empresa");
+    expect(patronDe("COMPRA POS 1234")).toBe("");
   });
 });
 
@@ -102,5 +109,14 @@ describe("reglas globales y umbral de la consola", () => {
   it("el umbral decide cuándo preguntar", () => {
     expect(decidir({ ...lectura, confianza: 85 }, { ...opciones, umbral: 90 })).toMatchObject({ accion: "revisar" });
     expect(decidir({ ...lectura, confianza: 85 }, { ...opciones, umbral: 80 })).toMatchObject({ accion: "registrar" });
+  });
+
+  it("reconoce la deuda y el pago fijo por nombre y pone Deudas si no hay categoría", () => {
+    const d = decidir(
+      { ...lectura, categoria: null, deuda: "crédito carro", pago_fijo: "Cuota Crédito Carro" },
+      { ...opciones, deudas: [{ id: "d-carro", nombre: "Crédito carro" }], pagosFijos: [{ id: "r-carro", nombre: "Cuota Crédito Carro" }], categoriaDeudas: "c-deudas" },
+    );
+    expect(d).toMatchObject({ debt_id: "d-carro", recurring_rule_id: "r-carro", category_id: "c-deudas" });
+    expect(decidir({ ...lectura, deuda: "Otra" }, { ...opciones, deudas: [{ id: "d-carro", nombre: "Crédito carro" }] })).toMatchObject({ debt_id: null });
   });
 });

@@ -7,6 +7,8 @@ import { iconoCategoria } from "@/lib/categorias/iconos";
 import { FormularioResolver } from "../../comprobantes/formularios";
 import { PestanasMovimientos } from "../../pestanas-secciones";
 import { BotonGuia } from "@/components/guia/boton-guia";
+import { iaDelHogar } from "@/lib/ia";
+import { Categorizador } from "./categorizador";
 
 export const metadata = { title: "Por revisar" };
 
@@ -15,16 +17,19 @@ type Datos = { comercio?: string; fecha?: string | null; total?: number | null; 
 /**
  * Movimientos → Por revisar: los comprobantes que el asistente leyó pero no pudo registrar solo (le falta la fecha,
  * no está seguro de la categoría…). Se resuelven aquí con un toque; el resto ya está en la tabla de movimientos.
+ * Arriba, «Categorizar» propone categoría para todo lo que quedó sin ella (reglas, historial e IA).
  */
 export default async function PorRevisar() {
   const ctx = await obtenerContexto(); // antes de hoy(): marca el render como dinámico
   const fecha = hoy();
   const mes = mesDe(fecha);
-  const [{ data: pendientes }, { count: registrados }, { data: categorias }, { data: cuentas }] = await Promise.all([
+  const [{ data: pendientes }, { count: registrados }, { data: categorias }, { data: cuentas }, { count: sinCategoria }, ia] = await Promise.all([
     ctx.supabase.from("receipts").select("id, nombre_archivo, pregunta, created_at, datos").eq("estado", "por_revisar").order("created_at", { ascending: false }).limit(50),
     ctx.supabase.from("receipts").select("id", { count: "exact", head: true }).eq("estado", "registrado").gte("created_at", `${mes}-01`),
     ctx.supabase.from("categories").select("id, nombre, padre_id, clase, tipo, es_esencial, excluir_de_costo_vida, archivada"),
     ctx.supabase.from("accounts").select("id, nombre").eq("archivada", false).order("created_at"),
+    ctx.supabase.from("transactions").select("id", { count: "exact", head: true }).is("category_id", null).in("tipo", ["gasto", "ingreso"]).not("comercio", "is", null),
+    ctx.puedeEditar ? iaDelHogar(ctx) : null,
   ]);
   const cats = (categorias ?? []) as Categoria[];
   const opcionesCats = [...opcionesCategoria(cats, "gasto"), ...opcionesCategoria(cats, "ingreso")];
@@ -40,6 +45,7 @@ export default async function PorRevisar() {
       </Titulo>
       <PestanasMovimientos activa="/movimientos/revisar" />
       <div className="flex flex-col gap-4">
+        {ctx.puedeEditar && <Categorizador sinCategoria={sinCategoria ?? 0} categorias={cats} iaDisponible={!!ia} />}
         {lista.length === 0 ? (
           <Vacio icono="documentos" titulo="Nada por revisar" acciones={<EnlaceBoton href="/comprobantes">Subir un comprobante</EnlaceBoton>}>
             Cuando el asistente no esté seguro de algo de un comprobante (la fecha, la categoría), te lo preguntará aquí.
