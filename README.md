@@ -20,6 +20,7 @@ Abierta a muchas familias y contadores, con planes, cobro en línea y una consol
 ![PWA](https://img.shields.io/badge/PWA-instalable-5A0FC8?logo=pwa&logoColor=white)
 
 [Qué es](#-qué-es-my-house) ·
+[Novedades de esta rama](#-novedades-de-esta-rama) ·
 [Funciones](#-funciones) ·
 [Capturas](#-capturas) ·
 [Cómo funciona](#-cómo-funciona) ·
@@ -30,6 +31,9 @@ Abierta a muchas familias y contadores, con planes, cobro en línea y una consol
 [Documentación](#-documentación)
 
 </div>
+
+> **Rama `feat/consola-diseno`**: el diseño «App», pagos dentro de la app y la consola del equipo al día con el diseño Admin SaaS. Parte de `main`; lo que cambia frente a `main` está en
+> [Novedades de esta rama](#-novedades-de-esta-rama). Cuando se fusione, este README se reemplaza por uno que reúne todas las ramas.
 
 ---
 
@@ -51,6 +55,74 @@ hoy se abre como **SaaS** para muchas familias y para los contadores que las aco
 Interfaz en español (tuteo), locale `es-CO`, pesos colombianos con punto de miles. El módulo tributario es
 intercambiable por país; Colombia es el primero.
 
+## 🆕 Novedades de esta rama
+
+### 🎨 Diseño «App» del lienzo
+- **Navegación agrupada:** Inicio, Movimientos y Asistente; **Pagos** (pagos fijos, deudas, recordatorios),
+  **Planea** (presupuesto, metas), **Impuestos** y **Aprende**, con contadores de lo que está por revisar o vencido.
+  En celular, barra inferior con «Más» y un botón flotante que cambia según la sección («Pago fijo», «Deuda»…).
+- **Pestañas por sección:** Movimientos (Todos, Por revisar, Importar), Pagos y Planea.
+- **Crear en ventanas** que abre `?nuevo=1` (deuda, abono, pago fijo, recordatorio, presupuesto, meta, aporte,
+  cuenta, invitar); en celular salen como hoja desde abajo y «Atrás» las cierra.
+- **Registrar con tres modos** sobre la pantalla actual: *Escribirlo* (sugiere categoría y cuenta por el concepto,
+  «Lo pago después» lo deja programado), *Foto o PDF* al asistente y *Por WhatsApp* («muy pronto»).
+- **Inicio** con 6 indicadores, accesos rápidos, top 5 de categorías con semáforo y Academia.
+- **Academia:** 6 rutas de lecciones con repaso y «Aplícalo en My House», avance por persona, recomendaciones según
+  el hogar y glosario.
+- Guías «¿Cómo se usa?» ajustadas a la nueva interfaz y cuatro nuevas (meta, recordatorio, revisar, importar).
+
+### 💳 Pagos dentro de la app
+- **Tarjeta tokenizada con Wompi** directo en el navegador (el número nunca pasa por el servidor) y **Nequi**,
+  sin salir a otra página.
+- **Débito automático** de la renovación con la tarjeta guardada; reintentos los días 1, 3 y 7 de mora.
+
+### 🧾 Formularios con su lógica
+- **Nueva deuda** con cuota, día y cuenta: crea su pago fijo, termina tras las cuotas que faltan y dice cuándo terminarías.
+- **Meta** con «Aportar solo cada mes» (pago fijo del día 1).
+- **Pago fijo** con «Se repite» (cada mes, cada 2 meses, cada año u otra), día del mes y «Recordarme 3 días antes».
+  «Generar pagos del mes» programa todo el mes de una vez.
+- **Cuenta** de ahorros o corriente con entidad sugerida; **tarjeta** con recordatorio del pago o pago fijo desde el banco.
+- **Rol Familiar** (ve el hogar y solo registra gastos) e **invitar por correo o celular** con el enlace por WhatsApp.
+
+### ⚙️ Configuración, TRM y Renta DIAN
+- **Configuración** reúne hogar y miembros, cuentas, categorías, UVT y TRM, **Seguridad** (contraseña, dos pasos,
+  cerrar otras sesiones), **Privacidad y datos** (descargar mis datos, consulta o reclamo, eliminar la cuenta) y Plan.
+- **TRM del día** desde datos.gov.co: Registrar acepta pagos en dólares y los convierte en el servidor.
+- **Renta DIAN → «Exportar para el contador»:** página imprimible a PDF, CSV para Excel, envío por correo, estado de
+  soportes por etiqueta y carpeta de soportes con enlaces firmados.
+- **Movimientos** con filtros en fichas (Tipo, Categoría, Cuenta, Estado: pagados, por pagar…) y segmento
+  Todos / Personal / Negocio, aplicados al elegir.
+
+### 🛠️ Consola al día con el diseño Admin SaaS
+- **Navegación agrupada** (Resumen, Clientes, Ingresos, Contenido, Configuración) con contadores y buscador de
+  hogares, personas y cobros.
+- **Ajustes de la plataforma:**
+  - Datos de la empresa (alimentan los textos legales), envíos y DNS del dominio.
+  - Reintentos de cobro, prueba gratis, factura electrónica y avisos al equipo.
+  - Límites: tamaño de comprobantes, 2FA obligatoria para administradores y bloqueo tras intentos fallidos.
+- **Legal con versiones:** Markdown, comparación entre versiones, revisión del abogado por enlace, vigencia y
+  aceptación de nuevo dentro de la app.
+- **Ofertas y enlaces:** banners por pantalla y audiencia, aliados, vistas y clics.
+- **Academia en la base:** la consola edita rutas y lecciones (borrador y publicación, video, repaso, plantilla),
+  reglas de recomendación y talleres en vivo con cupos.
+- **Campañas:**
+  - Editor de bloques que se arrastran, con variables por hogar y vista en escritorio o celular.
+  - Prueba A/B del asunto y segmentos propios.
+  - Correos automáticos con textos editables y sus métricas de 30 días.
+- **WhatsApp:**
+  - Plantillas con revisión previa y envío a Meta.
+  - Autorización por persona, avisos y cobros por WhatsApp, campañas por ese canal.
+  - Registro de mensajes y baja respondiendo «BAJA».
+- **Equipo y permisos:** roles propios, **llaves de seguridad (WebAuthn)**, IP permitidas, inactividad configurable
+  y «Confiar en este equipo 12 h».
+- **Estado de los servicios** (disponibilidad de 30 días y latencia), **cobros** con conciliación Wompi y CSV,
+  **crear hogar** desde la consola, n8n como integración.
+- **Usuarios, contadores** (verificación de firma con tarjeta profesional, comisiones), **soporte** (tickets por
+  correo, teléfono o WhatsApp), **analítica** (7 d / 30 d / 12 m, CAC de 90 días), **catálogos**, **privacidad** y
+  **parámetros DIAN** con más detalle.
+- **App:** Configuración en pestañas (Hogar, Miembros, Personas a cargo, Categorías, Seguridad, Privacidad, Plan),
+  cierre de sesión tras N días sin uso.
+
 ## ✨ Funciones
 
 <table>
@@ -59,6 +131,7 @@ intercambiable por país; Colombia es el primero.
 
 ### 💸 Movimientos
 - **Registro rápido** desde el botón central: monto, categorías frecuentes y última cuenta usada.
+- **Registrar en una ventana** con tres modos: escribirlo, foto o PDF al asistente y WhatsApp (pronto).
 - **Sin conexión:** lo que registras sin señal se guarda en el celular y se envía solo al volver, sin duplicarse.
 - Ingresos, gastos y **transferencias** entre cuentas (el pago de la tarjeta no se cuenta dos veces).
 - Ámbito **personal o negocio** (trabajo independiente), con filtro en la lista.
@@ -92,6 +165,7 @@ intercambiable por país; Colombia es el primero.
 
 ### 📊 Tablero, presupuesto y metas
 - Ingresos, gastos **fijos frente a variables**, gráfico de 12 meses y próximos pagos.
+- **Inicio** con 6 indicadores, accesos rápidos y top 5 de categorías con semáforo.
 - **Costo por persona**, contando a las personas a cargo.
 - **Número mínimo del hogar:** fijos + variables esenciales + cuota de imprevistos (configurable).
 - **Presupuesto** por categoría con pronóstico de cierre, **deudas** con su avance y **metas de ahorro**.
@@ -185,6 +259,18 @@ intercambiable por país; Colombia es el primero.
 
 Datos de demostración (`node scripts/sembrar-demo.mjs`).
 
+### Diseño «App»
+
+| Inicio | Academia |
+| :---: | :---: |
+| ![Inicio del diseño App: indicadores, accesos rápidos y top de categorías](docs/capturas/inicio-app.png) | ![Academia: rutas de lecciones con avance](docs/capturas/academia.png) |
+
+| Registrar (celular) | Movimientos (celular) |
+| :---: | :---: |
+| ![Ventana Registrar con sus tres modos](docs/capturas/registrar-celular.png) | ![Movimientos con filtros en fichas, barra inferior y botón flotante](docs/capturas/movimientos-app-celular.png) |
+
+### Antes del diseño «App»
+
 | Inicio | Renta DIAN |
 | :---: | :---: |
 | ![Inicio: indicadores del mes, número mínimo y gráfico de 12 meses](docs/capturas/inicio.png) | ![Renta DIAN: medidores por tope y dependientes](docs/capturas/renta-dian.png) |
@@ -196,6 +282,8 @@ Datos de demostración (`node scripts/sembrar-demo.mjs`).
 | Movimientos (celular) | Asistente de comprobantes | Registro rápido |
 | :---: | :---: | :---: |
 | ![Movimientos agrupados por día](docs/capturas/movimientos-celular.png) | ![Chat del asistente con un comprobante registrado](docs/capturas/comprobantes-celular.png) | ![Registro rápido con categorías frecuentes](docs/capturas/registro-celular.png) |
+
+> Las capturas de la consola nueva se toman al fusionar las ramas, para el README que las reúne.
 
 ## 🔄 Cómo funciona
 
@@ -330,6 +418,8 @@ My House/
 │   │   ├── (auth)/              Ingresar, registro, recuperar contraseña y verificación en dos pasos
 │   │   ├── (app)/               Pantallas con sesión: inicio, movimientos, asistente, presupuesto, pagos fijos,
 │   │   │                        deudas, recordatorios, metas, renta DIAN, clientes, ayuda y configuración
+│   │   │   ├── @modal/          Registrar abierto como ventana sobre la pantalla actual
+│   │   │   ├── academia/        Rutas de lecciones, repaso y glosario
 │   │   ├── (legal)/             Términos y política de privacidad
 │   │   ├── consola/             Consola del equipo de My House (acceso con 2FA y panel)
 │   │   ├── api/                 Webhooks (Wompi, WhatsApp, Resend), crons (avisos, cobros) y salud
@@ -347,6 +437,9 @@ My House/
 │   │   ├── consola/             Permisos, ingreso y pantallas de la consola
 │   │   ├── correo/ · avisos/    Plantillas de correo y avisos programados
 │   │   ├── guias/               Catálogo de guías interactivas
+│   │   ├── academia/ · registro/  Lecciones y sugerencias al registrar
+│   │   ├── trm/                 TRM del día (datos.gov.co)
+│   │   ├── whatsapp/ · ofertas/ · plataforma/  WhatsApp, banners y ajustes de la plataforma
 │   │   └── integraciones/ · salud/ · legal/
 │   └── proxy.ts                 Sesión, 2FA, consola y mantenimiento
 ├── supabase/
@@ -382,6 +475,10 @@ asistente con IA, personas a cargo y registro sin conexión.
 | S7 | Soporte, acceso a finanzas con permiso y Ley 1581 | ✅ |
 | S8 | Sistema: feature flags, mantenimiento, versión y colas | ✅ |
 | — | Guías interactivas «¿Cómo se usa?» | ✅ |
+| — | Diseño «App» del lienzo | ✅ |
+| — | Pagos dentro de la app, formularios con su lógica, TRM y exportación para el contador | ✅ |
+| — | Consola al día con el diseño Admin SaaS | ✅ |
+| — | Pagos sin duplicar (deudas y pagos fijos), Inicio modular y categorización automática | ✅ |
 
 **Pendiente:** factura electrónica (falta elegir proveedor), registro y recordatorios por WhatsApp, notificaciones en el celular, conexión bancaria automática, pronóstico estadístico.
 

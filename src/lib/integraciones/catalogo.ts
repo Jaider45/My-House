@@ -3,7 +3,7 @@
  * Los campos deben coincidir con private.campos_integracion (migración integraciones).
  */
 
-export type Proveedor = "resend" | "wompi" | "whatsapp" | "anthropic" | "openai";
+export type Proveedor = "resend" | "wompi" | "whatsapp" | "anthropic" | "openai" | "n8n";
 
 export type Campo = {
   clave: string;
@@ -17,7 +17,7 @@ export type Campo = {
 export type Integracion = {
   proveedor: Proveedor;
   nombre: string;
-  categoria: "Correo" | "Pagos" | "Mensajería" | "Inteligencia artificial";
+  categoria: "Correo" | "Pagos" | "Mensajería" | "Inteligencia artificial" | "Automatizaciones";
   descripcion: string;
   campos: Campo[];
   /** Ruta del webhook que hay que pegar en el panel del proveedor (si tiene). */
@@ -50,16 +50,17 @@ export const INTEGRACIONES: Integracion[] = [
     proveedor: "wompi",
     nombre: "Pagos · Wompi",
     categoria: "Pagos",
-    descripcion: "Cobro de los planes con tarjeta, PSE, Nequi, Daviplata y Bancolombia.",
+    descripcion: "Cobro de los planes dentro de la app con tarjeta o Nequi, y renovación automática con la tarjeta guardada.",
     campos: [
       { clave: "llave_publica", etiqueta: "Llave pública", secreto: false, placeholder: "pub_test_… o pub_prod_…" },
       { clave: "integridad", etiqueta: "Secreto de integridad", secreto: true, placeholder: "test_integrity_… o prod_integrity_…" },
       { clave: "eventos", etiqueta: "Secreto de eventos", secreto: true, placeholder: "test_events_… o prod_events_…" },
+      { clave: "privada", etiqueta: "Llave privada", secreto: true, placeholder: "prv_test_… o prv_prod_…", opcional: true, ayuda: "Para guardar la tarjeta y renovar los planes solos (débito automático)." },
     ],
     webhook: "/api/pagos/wompi",
     pasos: [
       "Crea la cuenta de comercio en comercios.wompi.co (necesita RUT o razón social).",
-      "Desarrolladores → Llaves del API: copia la llave pública y los secretos de integridad y de eventos. Empieza con las de pruebas (sandbox).",
+      "Desarrolladores → Llaves del API: copia la llave pública, la privada y los secretos de integridad y de eventos. Empieza con las de pruebas (sandbox).",
       "Desarrolladores → URL de eventos: pega la URL de abajo. Es lo único que da por pagado un plan.",
       "Guarda y prueba la conexión. Cuando todo funcione, cambia a las llaves de producción.",
     ],
@@ -111,6 +112,18 @@ export const INTEGRACIONES: Integracion[] = [
     ],
     pasos: ["En platform.openai.com → API keys, crea una llave del proyecto y agrega saldo.", "Pégala aquí, guarda y prueba la conexión."],
     docs: "https://platform.openai.com/docs/quickstart",
+  },
+  {
+    proveedor: "n8n",
+    nombre: "Automatizaciones · n8n",
+    categoria: "Automatizaciones",
+    descripcion: "Muestra en IA y automatizaciones los flujos de n8n, su última ejecución y su tasa de éxito.",
+    campos: [
+      { clave: "url", etiqueta: "Dirección de tu n8n", secreto: false, placeholder: "https://n8n.tudominio.co" },
+      { clave: "api_key", etiqueta: "API key de n8n", secreto: true, ayuda: "En n8n → Settings → n8n API → Create an API key. Solo se usa para leer." },
+    ],
+    pasos: ["En tu n8n, ve a Settings → n8n API y crea una llave.", "Pega la dirección de tu n8n (sin /api) y la llave, guarda y prueba la conexión."],
+    docs: "https://docs.n8n.io/api/",
   },
 ];
 

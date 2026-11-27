@@ -8,7 +8,7 @@ import { FormularioAceptar } from "./formulario";
 
 export const metadata = { title: "Invitación" };
 
-const ROLES = { admin: "administrador", editor: "editor", contador: "contador (solo lectura)" } as const;
+const ROLES = { admin: "administrador", editor: "pareja (registra y edita)", familiar: "familiar (registra gastos)", contador: "contador (solo lectura)" } as const;
 
 export default function Invitacion({ params }: PageProps<"/invitacion/[token]">) {
   return (
@@ -69,7 +69,7 @@ async function Contenido({ params }: { params: Promise<{ token: string }> }) {
     );
   }
 
-  const pedirConsentimiento = !(await aceptoVersionVigente(supabase, user.id));
+  const pedirConsentimiento = !(await aceptoVersionVigente(supabase));
   return (
     <div>
       {encabezado}

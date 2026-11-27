@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { obtenerContexto } from "@/lib/sesion";
+import { trmDelHogar } from "@/lib/trm/servidor";
+import { dolaresAPesos, formatearTrm } from "@/lib/trm";
 import { idDe, mensajeError, NO_ENCONTRADO, SOLO_LECTURA, type Estado } from "@/lib/acciones";
 import { movimientoDesdeFormulario } from "@/lib/ingesta";
 import { formatearCOP } from "@/lib/dinero";
@@ -59,7 +61,19 @@ export async function guardarMovimiento(_: Estado, datos: FormData): Promise<Est
 /** Registro rápido: guarda y se queda en la pantalla para el siguiente. */
 export async function registrarRapido(_: Estado, datos: FormData): Promise<Estado> {
   const ctx = await obtenerContexto();
-  if (!ctx.puedeEditar) return { error: "Tu rol es de solo lectura." };
+  if (!ctx.puedeRegistrar) return { error: "Tu rol es de solo lectura." };
+  // El rol Familiar solo registra gastos (la base también lo exige).
+  if (!ctx.puedeEditar && datos.get("tipo") !== "gasto") return { error: "Tu rol solo registra gastos." };
+  // Pago en dólares: se convierte en el servidor con la TRM del hogar y queda anotado en la nota.
+  const usd = Number(String(datos.get("usd") ?? "").replace(",", "."));
+  if (datos.get("usd") !== null && String(datos.get("usd")).trim() !== "") {
+    if (!(usd > 0 && usd < 1e9)) return { error: "Escribe el valor en dólares." };
+    const trm = await trmDelHogar(ctx);
+    if (!trm) return { error: "Aún no hay TRM para convertir. Escribe el valor en pesos." };
+    datos.set("monto", String(dolaresAPesos(usd, trm.valor)));
+    const nota = String(datos.get("nota") ?? "").trim();
+    datos.set("nota", `${nota ? `${nota} · ` : ""}US$ ${usd.toLocaleString("es-CO", { maximumFractionDigits: 2 })} a TRM ${formatearTrm(trm.valor)}`);
+  }
   datos.set("member_id", ctx.miembro.id);
   const r = movimientoDesdeFormulario(datos);
   if (!r.ok) return { error: r.error };
@@ -67,7 +81,10 @@ export async function registrarRapido(_: Estado, datos: FormData): Promise<Estad
   // la restricción única lo rechaza y se responde como guardado, sin duplicarlo.
   const clave = String(datos.get("clave") ?? "");
   const client_id = z.uuid().safeParse(clave).success ? clave : null;
-  const { error } = await ctx.supabase.from("transactions").insert({ ...r.movimiento, household_id: ctx.hogar.id, client_id });
+  // Lo que tardó en el navegador (solo para métricas; un registro reenviado desde la cola no se mide).
+  const ms = Number(datos.get("duracion_ms"));
+  const registro_ms = Number.isInteger(ms) && ms > 0 && ms <= 600_000 && !datos.get("en_cola") ? ms : null;
+  const { error } = await ctx.supabase.from("transactions").insert({ ...r.movimiento, household_id: ctx.hogar.id, client_id, registro_ms });
   const listo = `${r.movimiento.tipo === "ingreso" ? "Ingreso" : "Gasto"} de ${formatearCOP(r.movimiento.monto)} guardado.`;
   if (error?.code === "23505" && client_id && error.message.includes("transactions_client_id_unico")) return { ok: listo };
   if (error) return { error: mensajeError(error) };

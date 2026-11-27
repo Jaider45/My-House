@@ -4,24 +4,55 @@ import { useActionState, useState } from "react";
 import { AreaTexto, Boton, Campo, Casilla, Selector } from "@/components/ui";
 import { BotonEnviar } from "@/components/ui/boton-enviar";
 import { MensajeEstado } from "@/components/ui/estado";
+import { PieVentana, useCerrarAlGuardar } from "@/components/ui/ventana";
 import { PARENTESCOS } from "@/lib/hogar/constantes";
 import { guardarPersonaACargo, invitarMiembro } from "../acciones";
 
+const ROLES_INVITACION = [
+  { valor: "editor", titulo: "Pareja", texto: "Registra, edita y aprueba pagos" },
+  { valor: "contador", titulo: "Contador · solo lectura", texto: "Ve movimientos, Renta DIAN y soportes. No edita ni ve la configuración." },
+  { valor: "familiar", titulo: "Familiar", texto: "Solo registra gastos" },
+  { valor: "admin", titulo: "Administrador", texto: "Además invita y quita personas y cambia la configuración" },
+] as const;
+
+/**
+ * Invitación (ventana «Invitar a alguien al hogar»). No se cierra al crearla: muestra el enlace para compartirlo
+ * por WhatsApp o copiarlo (el correo sale solo si hay por dónde enviarlo).
+ */
 export function FormularioInvitar() {
   const [estado, accion] = useActionState(invitarMiembro, null);
+  const [rol, setRol] = useState<string>("editor");
   return (
-    <form action={accion} className="space-y-3">
-      <Campo etiqueta="Correo de la persona" name="email" type="email" required />
-      <Selector etiqueta="Rol" name="rol" defaultValue="editor">
-        <option value="editor">Editor: registra y edita movimientos</option>
-        <option value="admin">Administrador: además gestiona miembros</option>
-        <option value="contador">Contador: solo lectura</option>
-      </Selector>
+    <form action={accion} className="flex flex-col gap-4">
+      <Campo etiqueta="Correo o celular" name="destino" placeholder="nombre@correo.com o 300 123 4567" autoComplete="off" required />
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1.5 text-[13px] leading-[18px] font-semibold text-cuerpo">Rol</legend>
+        {ROLES_INVITACION.map((r) => (
+          <label
+            key={r.valor}
+            className={`flex cursor-pointer items-start gap-3 rounded-xl px-3.5 py-3 ${rol === r.valor ? "border-2 border-monte bg-seleccion" : "border border-control"}`}
+          >
+            <input type="radio" name="rol" value={r.valor} checked={rol === r.valor} onChange={() => setRol(r.valor)} className="mt-1 size-[18px] accent-monte" />
+            <span>
+              <b className="block text-[15px]">{r.titulo}</b>
+              <span className="text-sm text-cuerpo">{r.texto}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
       <MensajeEstado estado={estado} />
       {estado?.enlace && <CopiarEnlace enlace={estado.enlace} />}
-      <BotonEnviar className="w-full" pendiente="Creando…">
-        Crear invitación
-      </BotonEnviar>
+      {estado?.whatsapp && (
+        <a
+          href={estado.whatsapp}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex h-11 items-center justify-center self-start rounded-[10px] border border-cuerpo px-4 text-[15px] font-semibold hover:bg-mosaico"
+        >
+          Enviar el enlace por WhatsApp
+        </a>
+      )}
+      <PieVentana pendiente="Creando…">{estado?.enlace ? "Crear otra invitación" : "Enviar invitación"}</PieVentana>
     </form>
   );
 }
@@ -62,6 +93,7 @@ export type PersonaEditable = {
 /** Alta o edición de una persona a cargo (hijos, padres, pareja sin ingresos…), sin acceso a la app. */
 export function FormularioPersona({ persona, adultos, hoy }: { persona?: PersonaEditable; adultos: { id: string; nombre: string }[]; hoy: string }) {
   const [estado, accion] = useActionState(guardarPersonaACargo, null);
+  useCerrarAlGuardar(persona ? null : estado); // el alta va en una ventana; la edición, en la lista
   return (
     <form action={accion} className="space-y-3">
       <input type="hidden" name="id" value={persona?.id ?? ""} />
@@ -95,9 +127,11 @@ export function FormularioPersona({ persona, adultos, hoy }: { persona?: Persona
       />
       <Casilla etiqueta="Lo reporto como dependiente en la declaración de renta" name="dependiente_dian" defaultChecked={persona?.dependiente_dian ?? false} />
       <MensajeEstado estado={estado} />
-      <BotonEnviar variante={persona ? "primario" : "secundario"} className="w-full">
-        {persona ? "Guardar cambios" : "Agregar persona a cargo"}
-      </BotonEnviar>
+      {persona ? (
+        <BotonEnviar className="w-full">Guardar cambios</BotonEnviar>
+      ) : (
+        <PieVentana>Agregar persona a cargo</PieVentana>
+      )}
     </form>
   );
 }

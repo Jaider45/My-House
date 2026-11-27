@@ -109,6 +109,7 @@ export function correoBienvenida(d: {
     asunto: `${d.hogar} ya está listo`,
     vistaPrevia: d.minimo ? `Tu número mínimo del hogar es ${d.minimo} al mes.` : "Registra tu primer gasto y conoce cuánto cuesta sostener la casa.",
     etiqueta: "Bienvenida",
+    variables: { nombre: d.nombre, hogar: d.hogar, minimo: d.minimo ?? "" },
     icono: { nombre: "casa", tono: "monte" },
     titulo: `Te damos la bienvenida a My House, ${d.nombre}`,
     intro: d.fijosCantidad
@@ -130,10 +131,11 @@ export function correoBienvenida(d: {
 
 const ROLES = {
   admin: { rol: "Administrador", puede: "Todo, incluso invitar y quitar miembros" },
-  editor: { rol: "Editor", puede: "Registrar y editar gastos, pagos y metas" },
+  editor: { rol: "Pareja", puede: "Registrar y editar gastos, pagos y metas" },
+  familiar: { rol: "Familiar", puede: "Registrar gastos" },
 } as const;
 
-export function correoInvitacion(d: { quien: string; hogar: string; rol: "admin" | "editor"; url: string; vence: string }): Contenido {
+export function correoInvitacion(d: { quien: string; hogar: string; rol: "admin" | "editor" | "familiar"; url: string; vence: string }): Contenido {
   return {
     asunto: `${d.quien} te invitó a ${d.hogar}`,
     vistaPrevia: "Acepta para registrar gastos y ver las cuentas de la casa.",
@@ -197,6 +199,7 @@ export function correoSeguridad(d: { nombre: string; dispositivo: string; lugar:
     asunto: "Nuevo inicio de sesión en tu cuenta de My House",
     vistaPrevia: [d.dispositivo, d.lugar ? ` · ${d.lugar}` : "", "."],
     etiqueta: "Seguridad",
+    variables: { nombre: d.nombre, dispositivo: d.dispositivo, fecha: d.fecha },
     icono: { nombre: "alertas", tono: "alerta" },
     titulo: "¿Fuiste tú?",
     intro: `${hola(d.nombre)} alguien entró a tu cuenta desde un dispositivo o navegador nuevo.`,
@@ -229,6 +232,7 @@ export function correoRecordatorio(d: {
     asunto: d.monto ? `${d.cuando} vence ${d.pago}: ${d.monto}` : `${d.cuando} vence ${d.pago}`,
     vistaPrevia: `Fecha límite: ${d.fecha}.`,
     etiqueta: "Recordatorio",
+    variables: { nombre: d.nombre, hogar: d.hogar, pago: d.pago, monto: d.monto ?? "", fecha: d.fecha, cuando: d.cuando },
     icono: { nombre: "calendario", tono: "claro" },
     titulo: `${d.pago} vence ${d.cuando.toLowerCase()}`,
     intro: `${hola(d.nombre)} te avisamos con tiempo para que no se te pase.`,
@@ -255,6 +259,7 @@ export function correoVencido(d: {
     asunto: `${d.pago} venció ayer: ${d.monto}`,
     vistaPrevia: "Si ya lo pagaste, márcalo como pagado.",
     etiqueta: "Pago vencido",
+    variables: { nombre: d.nombre, hogar: d.hogar, pago: d.pago, monto: d.monto, vencio: d.vencio },
     icono: { nombre: "alertas", tono: "error" },
     titulo: `${d.pago} venció ayer`,
     intro: `${hola(d.nombre)} este pago fijo tenía fecha límite el ${d.vencio.toLowerCase()} y todavía aparece pendiente.`,
@@ -283,6 +288,7 @@ export function correoResumen(d: {
     asunto: `Tu semana en la casa: ${d.totalGastos} en gastos`,
     vistaPrevia: d.proximos.length ? `${d.rango} · ${d.proximos.length === 1 ? "1 pago vence" : `${d.proximos.length} pagos vencen`} esta semana.` : d.rango,
     etiqueta: "Resumen semanal",
+    variables: { nombre: d.nombre, hogar: d.hogar, rango: d.rango, total: d.totalGastos },
     icono: { nombre: "resumen", tono: "claro" },
     titulo: "Tu semana en la casa",
     intro: `${hola(d.nombre).replace(/,$/, ".")} ${d.rango}.`,
@@ -311,6 +317,7 @@ export function correoDian(d: {
     asunto: `${d.persona} deberá declarar renta en ${d.anio + 1}`,
     vistaPrevia: `Superó el tope de ${d.tope.toLowerCase()} del año ${d.anio}.`,
     etiqueta: "Renta DIAN",
+    variables: { persona: d.persona, hogar: d.hogar, anio: String(d.anio), tope: d.tope, valor: d.valor },
     icono: { nombre: "declaracion-renta", tono: "error" },
     titulo: `${d.persona} superó el tope de ${d.tope.toLowerCase()}`,
     intro: `Con los movimientos registrados, ${d.persona} ya pasó uno de los topes del año ${d.anio}. Le tocará declarar renta en ${d.anio + 1}.`,
@@ -329,6 +336,8 @@ export function correoPlazoDian(d: { persona: string; hogar: string; anio: numbe
     asunto: `${d.persona}: la declaración de renta vence ${cuando}`,
     vistaPrevia: `Fecha límite: ${d.fecha} (cédula terminada en ${d.digitos}).`,
     etiqueta: "Renta DIAN",
+    plantilla: "plazo",
+    variables: { persona: d.persona, hogar: d.hogar, anio: String(d.anio), fecha: d.fecha, dias: String(d.dias) },
     icono: d.dias === 7 ? { nombre: "declaracion-renta", tono: "error" } : { nombre: "calendario", tono: "claro" },
     titulo: `La declaración de ${d.persona} vence ${cuando}`,
     intro: `Según el calendario de la DIAN, ${d.persona} declara la renta del año ${d.anio} a más tardar el ${d.fecha}.`,
@@ -373,6 +382,7 @@ export function correoPagoRecibido(d: DatosPlan & { monto: string; periodo: stri
     asunto: `Recibimos tu pago: plan ${d.plan} hasta el ${d.hasta}`,
     vistaPrevia: "Gracias por apoyar My House.",
     etiqueta: "Pago recibido",
+    variables: { nombre: d.nombre, hogar: d.hogar, plan: d.plan, monto: d.monto, hasta: d.hasta },
     icono: { nombre: "resumen", tono: "claro" },
     titulo: "Recibimos tu pago",
     intro: `${hola(d.nombre)} ${d.hogar} sigue en el plan ${d.plan}. Gracias por confiar en My House.`,
@@ -383,11 +393,27 @@ export function correoPagoRecibido(d: DatosPlan & { monto: string; periodo: stri
   };
 }
 
-export function correoRenovacion(d: DatosPlan & { monto: string; vence: string; periodo: string }): Contenido {
+export function correoRenovacion(d: DatosPlan & { monto: string; vence: string; periodo: string; tarjeta?: string | null }): Contenido {
+  if (d.tarjeta)
+    return {
+      asunto: `El ${d.vence} renovamos tu plan ${d.plan}: ${d.monto}`,
+      vistaPrevia: `Lo cobramos a tu tarjeta ${d.tarjeta}. No tienes que hacer nada.`,
+      etiqueta: "Renovación",
+      variables: { nombre: d.nombre, hogar: d.hogar, plan: d.plan, monto: d.monto, vence: d.vence },
+      icono: { nombre: "calendario", tono: "claro" },
+      titulo: `Tu plan ${d.plan} se renueva el ${d.vence}`,
+      intro: `${hola(d.nombre)} ese día cobramos el siguiente periodo de ${d.hogar} a la tarjeta guardada. No tienes que hacer nada.`,
+      tarjeta: { filas: [{ k: "Valor", v: d.monto, grande: true }, { k: "Periodo", v: d.periodo }, { k: "Tarjeta", v: d.tarjeta }, { k: "Fecha", v: d.vence }] },
+      botones: [{ texto: "Ver mi plan", url: d.urlPlan }],
+      enlaceAlterno: d.urlPlan,
+      nota: { texto: "¿No quieres renovar o prefieres otra tarjeta? Cámbialo en Configuración → Plan antes de esa fecha." },
+      ...porqueAdmin(d.hogar),
+    };
   return {
     asunto: `Tu plan ${d.plan} vence el ${d.vence}: ${d.monto}`,
-    vistaPrevia: "Págalo con tarjeta, PSE, Nequi o Daviplata.",
+    vistaPrevia: "Págalo con tarjeta o Nequi, sin salir de My House.",
     etiqueta: "Renovación",
+    variables: { nombre: d.nombre, hogar: d.hogar, plan: d.plan, monto: d.monto, vence: d.vence },
     icono: { nombre: "calendario", tono: "claro" },
     titulo: `Tu plan ${d.plan} vence el ${d.vence}`,
     intro: `${hola(d.nombre)} para que ${d.hogar} siga con el plan ${d.plan}, paga el siguiente periodo antes de esa fecha.`,
@@ -405,6 +431,7 @@ export function correoMora(d: DatosPlan & { monto: string | null; vencio: string
     asunto: ultimo ? `Último aviso: el ${d.baja} tu hogar pasa a Gratis` : `No hemos recibido el pago de tu plan ${d.plan}`,
     vistaPrevia: `Tienes hasta el ${d.baja} para pagar sin perder tu plan.`,
     etiqueta: "Pago pendiente",
+    variables: { nombre: d.nombre, hogar: d.hogar, plan: d.plan, monto: d.monto ?? "", vencio: d.vencio, baja: d.baja },
     icono: { nombre: "alertas", tono: ultimo ? "error" : "alerta" },
     titulo: ultimo ? "Tu plan está por pasar a Gratis" : "Tu pago está pendiente",
     intro: `${hola(d.nombre)} el plan ${d.plan} de ${d.hogar} venció el ${d.vencio} y aún no vemos el pago.`,
@@ -424,6 +451,7 @@ export function correoPlanGratis(d: DatosPlan & { motivo: "mora" | "cancelada" }
     asunto: `${d.hogar} pasó al plan Gratis`,
     vistaPrevia: "Tus datos siguen ahí. Vuelve a Familia cuando quieras.",
     etiqueta: "Plan Gratis",
+    variables: { nombre: d.nombre, hogar: d.hogar, plan: d.plan },
     icono: { nombre: "casa", tono: "claro" },
     titulo: "Tu hogar pasó al plan Gratis",
     intro:
@@ -441,6 +469,7 @@ export function correoPruebaTermina(d: DatosPlan & { hasta: string; precio: stri
     asunto: `Tu prueba de Familia termina el ${d.hasta}`,
     vistaPrevia: `Sigue con Familia por ${d.precio} al mes.`,
     etiqueta: "Prueba",
+    variables: { nombre: d.nombre, hogar: d.hogar, hasta: d.hasta, precio: d.precio },
     icono: { nombre: "calendario", tono: "claro" },
     titulo: "Tu prueba de Familia está por terminar",
     intro: `${hola(d.nombre)} la prueba del plan Familia de ${d.hogar} termina el ${d.hasta}. Después seguirás en Gratis, sin cobros automáticos.`,
@@ -512,5 +541,97 @@ export function correoSolicitudDatos(d: { numero: number; tipo: string; estado: 
     nota: { texto: d.respuesta },
     botones: [{ texto: "Ver en My House", url: d.url }],
     porque: "Recibes este correo porque hiciste una solicitud sobre tus datos personales en My House.",
+  };
+}
+
+// ── Legal y avisos del equipo (diseño Admin SaaS) ────────────────────────────
+
+/** Consola → Legal → «Enviar al abogado»: enlace de revisión sin cuenta (vence en 14 días). */
+export function correoRevisionLegal(d: { quien: string; documento: string; version: string; url: string; vence: string }): Contenido {
+  return {
+    asunto: `Revisión: ${d.documento} v${d.version}`,
+    vistaPrevia: `${d.quien} te pide revisar la versión ${d.version} antes de publicarla.`,
+    etiqueta: "Legal",
+    icono: { nombre: "documentos", tono: "claro" },
+    titulo: `Revisa ${d.documento.toLowerCase()} v${d.version}`,
+    intro: `Hola. ${d.quien}, del equipo de My House, te pide revisar esta versión antes de publicarla. En el enlace ves el texto completo, los cambios frente a la versión vigente y puedes aprobarla o pedir cambios.`,
+    nota: { texto: `El enlace es personal y vence el ${d.vence}. No necesitas cuenta en My House.` },
+    botones: [{ texto: "Revisar la versión", url: d.url }],
+    enlaceAlterno: d.url,
+    porque: "Recibes este correo porque el equipo de My House te pidió una revisión legal.",
+  };
+}
+
+/** Aviso a las personas: una versión nueva de un documento legal entra en vigencia pronto. */
+export function correoCambioLegal(d: { documento: string; version: string; vigente: string; resumen: string; url: string }): Contenido {
+  return {
+    asunto: `Actualizamos ${d.documento.toLowerCase()}`,
+    vistaPrevia: d.resumen.slice(0, 120) || `La versión ${d.version} rige desde el ${d.vigente}.`,
+    etiqueta: "Legal",
+    icono: { nombre: "documentos", tono: "claro" },
+    titulo: `Actualizamos ${d.documento.toLowerCase()}`,
+    intro: `${d.resumen ? `${d.resumen} ` : ""}La versión ${d.version} rige desde el ${d.vigente}.`,
+    nota: { texto: "Si la versión pide tu aceptación, te la mostraremos al entrar a la app. Si no estás de acuerdo, puedes pedir que eliminemos tu cuenta." },
+    botones: [{ texto: "Leer el documento", url: d.url }],
+    enlaceAlterno: d.url,
+    porque: "Recibes este correo porque tienes una cuenta en My House. Es un aviso obligatorio, no publicidad.",
+  };
+}
+
+/** Ajustes de la plataforma → Avisos para el equipo. */
+export function correoAvisoEquipo(d: { titulo: string; texto: string; url: string }): Contenido {
+  return {
+    asunto: `[Consola] ${d.titulo}`,
+    vistaPrevia: d.texto.slice(0, 120),
+    etiqueta: "Consola",
+    icono: { nombre: "alertas", tono: "alerta" },
+    titulo: d.titulo,
+    intro: d.texto,
+    botones: [{ texto: "Abrir la consola", url: d.url }],
+    enlaceAlterno: d.url,
+    porque: "Recibes este correo porque eres del equipo de My House y tu rol recibe este aviso (Consola → Ajustes de la plataforma).",
+  };
+}
+
+/** Consola → Contadores → «Invitar contador»: invitación a un contador aliado para abrir su firma en My House. */
+export function correoInvitarContador(d: { nombre: string; quien: string; url: string; comision: number }): Contenido {
+  return {
+    asunto: `${d.nombre}, te invitamos a atender a tus clientes en My House`,
+    vistaPrevia: `Panel con el semáforo DIAN de cada cliente y ${d.comision} % de comisión por los hogares que traigas.`,
+    etiqueta: "Contadores aliados",
+    icono: { nombre: "declaracion-renta", tono: "monte" },
+    titulo: "Atiende a tus clientes con sus finanzas al día",
+    intro: `${hola(d.nombre)} ${d.quien} del equipo de My House te invita como contador aliado.`,
+    lista: {
+      titulo: "Con el plan Contador",
+      items: [
+        { n: "1", t: "Semáforo DIAN de cada cliente", d: "Quién debe declarar, con qué topes y qué soportes faltan." },
+        { n: "2", t: "Tus clientes registran solos", d: "Gastos, extractos y comprobantes llegan ordenados." },
+        { n: "3", t: `${d.comision} % de comisión`, d: "Por cada hogar que traigas con tu enlace y que pague." },
+      ],
+    },
+    botones: [{ texto: "Crear mi cuenta", url: d.url }],
+    nota: { texto: "Después de crear tu cuenta, activa el plan Contador en Configuración → Plan y pide la verificación de tu firma en Clientes." },
+    porque: "Recibes este correo porque el equipo de My House te invitó como contador aliado.",
+  };
+}
+
+/** Respuesta del equipo a la verificación de una firma de contadores. */
+export function correoVerificacionFirma(d: { firma: string; accion: "aprobar" | "pedir_datos" | "rechazar"; mensaje: string; url: string }): Contenido {
+  const t = {
+    aprobar: { asunto: `${d.firma} ya es una firma verificada`, titulo: "Tu firma está verificada", intro: "Revisamos tu tarjeta profesional: tus clientes ya te ven como contador verificado.", tono: "monte" as const },
+    pedir_datos: { asunto: `Necesitamos un dato más para verificar ${d.firma}`, titulo: "Nos falta un dato", intro: "Para terminar de verificar tu firma necesitamos lo siguiente:", tono: "alerta" as const },
+    rechazar: { asunto: `No pudimos verificar ${d.firma}`, titulo: "No pudimos verificar tu firma", intro: "Revisamos tu solicitud y por ahora no la podemos aprobar:", tono: "error" as const },
+  }[d.accion];
+  return {
+    asunto: t.asunto,
+    vistaPrevia: d.mensaje || t.intro,
+    etiqueta: "Contadores aliados",
+    icono: { nombre: "declaracion-renta", tono: t.tono },
+    titulo: t.titulo,
+    intro: t.intro,
+    nota: d.mensaje ? { texto: d.mensaje, tono: d.accion === "aprobar" ? "neutro" : "alerta" } : undefined,
+    botones: [{ texto: d.accion === "pedir_datos" ? "Enviar los datos" : "Ir a Clientes", url: d.url }],
+    porque: CUENTA,
   };
 }

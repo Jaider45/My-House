@@ -10,27 +10,49 @@ import { enviarCorreo, sitio } from "@/lib/correo/enviar";
 import { correoContador, correoInvitacion } from "@/lib/correo/correos";
 import type { Json } from "@/lib/supabase/database.types";
 
-const rol = z.enum(["admin", "editor", "contador"]);
+const rol = z.enum(["admin", "editor", "familiar", "contador"]);
 
-export async function invitarMiembro(_: Estado, datos: FormData): Promise<Estado & { enlace?: string }> {
-  const r = z
-    .object({ email: z.string().trim().toLowerCase().pipe(z.email("Escribe un correo válido.")), rol })
-    .safeParse(Object.fromEntries(datos));
+/** «Correo o celular» (diseño «Invitar»): un correo, o un celular colombiano (10 dígitos que empiezan por 3). */
+const destino = z
+  .string()
+  .trim()
+  .min(1, "Escribe el correo o el celular de la persona.")
+  .transform((v, c) => {
+    if (v.includes("@")) {
+      const e = z.email().safeParse(v.toLowerCase());
+      if (e.success) return { email: e.data, telefono: null };
+      c.addIssue({ code: "custom", message: "Escribe un correo válido." });
+      return z.NEVER;
+    }
+    const d = v.replace(/\D/g, "").replace(/^57(?=3\d{9}$)/, "");
+    if (/^3\d{9}$/.test(d)) return { email: null, telefono: d };
+    c.addIssue({ code: "custom", message: "Escribe un correo o un celular de 10 dígitos." });
+    return z.NEVER;
+  });
+
+export async function invitarMiembro(_: Estado, datos: FormData): Promise<Estado & { enlace?: string; whatsapp?: string }> {
+  const r = z.object({ destino, rol }).safeParse({ destino: datos.get("destino") ?? datos.get("email"), rol: datos.get("rol") });
   if (!r.success) return { error: r.error.issues[0].message };
   const ctx = await obtenerContexto();
   if (!ctx.esAdmin) return { error: "Solo un administrador puede invitar." };
+  const { email, telefono } = r.data.destino;
   const { data, error } = await ctx.supabase
     .from("invitations")
-    .insert({ household_id: ctx.hogar.id, email: r.data.email, rol: r.data.rol })
+    .insert({ household_id: ctx.hogar.id, email, telefono, rol: r.data.rol })
     .select("token, expira_en")
     .single();
   if (error) return { error: mensajeError(error) };
   revalidatePath("/ajustes/miembros");
+  revalidatePath("/ajustes");
   const enlace = `${sitio()}/invitacion/${data.token}`;
+  const texto = `${ctx.miembro.nombre.split(/\s+/)[0]} te invitó a ${ctx.hogar.nombre} en My House. Entra con este enlace (vence en 7 días): ${enlace}`;
+  const whatsapp = `https://wa.me/${telefono ? `57${telefono}` : ""}?text=${encodeURIComponent(texto)}`;
+  if (!email) return { ok: "Invitación creada. Envíale el enlace por WhatsApp (vence en 7 días):", enlace, whatsapp };
+
   const vence = formatearFechaLarga(hoy(new Date(data.expira_en)));
   const datosCorreo = { quien: ctx.miembro.nombre, hogar: ctx.hogar.nombre, url: enlace, vence };
   const { enviado } = await enviarCorreo({
-    para: r.data.email,
+    para: email,
     etiqueta: r.data.rol === "contador" ? "contador" : "invitacion",
     contenido:
       r.data.rol === "contador"
@@ -38,10 +60,9 @@ export async function invitarMiembro(_: Estado, datos: FormData): Promise<Estado
         : correoInvitacion({ ...datosCorreo, rol: r.data.rol }),
   });
   return {
-    ok: enviado
-      ? `Le enviamos la invitación a ${r.data.email}. También puedes compartirle este enlace (vence en 7 días):`
-      : "Invitación creada. Comparte este enlace (vence en 7 días):",
+    ok: enviado ? `Le enviamos la invitación a ${email}. También puedes compartirle este enlace (vence en 7 días):` : "Invitación creada. Comparte este enlace (vence en 7 días):",
     enlace,
+    whatsapp,
   };
 }
 
@@ -54,6 +75,7 @@ export async function revocarInvitacion(_: Estado, datos: FormData): Promise<Est
   if (error) return { error: mensajeError(error) };
   if (!data.length) return { error: NO_ENCONTRADO };
   revalidatePath("/ajustes/miembros");
+  revalidatePath("/ajustes/personas");
   return { ok: "Invitación revocada." };
 }
 
@@ -89,7 +111,7 @@ export async function guardarPersonaACargo(_: Estado, datos: FormData): Promise<
     ? await ctx.supabase.from("members").update(persona).eq("id", id).is("user_id", null)
     : await ctx.supabase.from("members").insert({ ...persona, household_id: ctx.hogar.id, es_dependiente: true });
   if (error) return { error: mensajeError(error) };
-  revalidatePath("/ajustes/miembros");
+  revalidatePath("/ajustes/personas");
   revalidatePath("/impuestos");
   return { ok: id ? "Cambios guardados." : `${persona.nombre} agregado.` };
 }
@@ -104,6 +126,7 @@ export async function cambiarRol(_: Estado, datos: FormData): Promise<Estado> {
   if (!data.length) return { error: NO_ENCONTRADO };
   if (r.data.id === ctx.miembro.id) await ctx.supabase.auth.refreshSession();
   revalidatePath("/ajustes/miembros");
+  revalidatePath("/ajustes/personas");
   return { ok: "Rol actualizado." };
 }
 
@@ -116,6 +139,7 @@ export async function quitarMiembro(_: Estado, datos: FormData): Promise<Estado>
   if (error) return { error: mensajeError(error) };
   if (!data.length) return { error: NO_ENCONTRADO };
   revalidatePath("/ajustes/miembros");
+  revalidatePath("/ajustes/personas");
   return { ok: "Listo." };
 }
 
@@ -177,7 +201,30 @@ export async function guardarAsistente(_: Estado, datos: FormData): Promise<Esta
     .update({ config: fusionarConfigHogar(await configActual(ctx), { ia }) as { [k: string]: Json } })
     .eq("id", ctx.hogar.id);
   if (error) return { error: mensajeError(error) };
-  revalidatePath("/ajustes/hogar");
+  revalidatePath("/ajustes");
   revalidatePath("/comprobantes");
   return { ok: "Asistente actualizado." };
+}
+
+/** «Actualizar TRM a diario» (la oficial) o una TRM fija que escribe el hogar. */
+export async function guardarTrm(_: Estado, datos: FormData): Promise<Estado> {
+  const auto = datos.get("auto") !== "0";
+  const manual = Number(String(datos.get("manual") ?? "").replace(/\./g, "").replace(",", "."));
+  if (!auto && !(manual > 0 && manual < 100_000)) return { error: "Escribe la TRM que quieres usar (pesos por dólar)." };
+  const ctx = await obtenerContexto();
+  if (!ctx.esAdmin) return { error: SOLO_ADMIN };
+  const config = fusionarConfigHogar(await configActual(ctx), { trm: { auto, manual: auto ? null : Math.round(manual * 100) / 100 } });
+  const { data, error } = await ctx.supabase.from("households").update({ config: config as { [k: string]: Json } }).eq("id", ctx.hogar.id).select("id");
+  if (error) return { error: mensajeError(error) };
+  if (!data.length) return { error: NO_ENCONTRADO };
+  revalidatePath("/ajustes");
+  return { ok: auto ? "Usaremos la TRM oficial de cada día." : "Listo: usaremos esa TRM para tus pagos en dólares." };
+}
+
+/** Cierra la sesión en los demás dispositivos (esta sigue abierta). */
+export async function cerrarOtrasSesiones(): Promise<Estado> {
+  const ctx = await obtenerContexto();
+  const { error } = await ctx.supabase.auth.signOut({ scope: "others" });
+  if (error) return { error: mensajeError(error) };
+  return { ok: "Listo: cerramos tu sesión en los otros dispositivos." };
 }

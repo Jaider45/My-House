@@ -1,4 +1,6 @@
-import { Aviso, Boton, Chip, CuadroIcono, EnlaceBoton, SelectorMes, Tarjeta, Titulo, Vacio, cx, type Tono } from "@/components/ui";
+import { AccionPrincipal, Aviso, Boton, Chip, CuadroIcono, EnlaceBoton, SelectorMes, Tarjeta, TarjetaAcademia, Titulo, Vacio, cx, type Tono } from "@/components/ui";
+import { Ventana } from "@/components/ui/ventana";
+import { PestanasPagos } from "../pestanas-secciones";
 import { obtenerContexto } from "@/lib/sesion";
 import { cargarCatalogos } from "@/lib/catalogos";
 import { formatearCOP, formatearCorto } from "@/lib/dinero";
@@ -7,10 +9,12 @@ import { raizDe } from "@/lib/categorias";
 import { iconoCategoria } from "@/lib/categorias/iconos";
 import { ETIQUETA_FRECUENCIA, fechasEnRango, montoMensual } from "@/lib/recurrentes";
 import { confirmarMovimiento } from "../movimientos/acciones";
-import { cambiarEstadoRegla, eliminarRegla } from "./acciones";
+import { cambiarEstadoRegla, eliminarRegla, generarPagosMes } from "./acciones";
+import { BotonEnviar } from "@/components/ui/boton-enviar";
 import { FormularioRegla } from "./formulario";
 import { FormularioAccion } from "@/components/ui/formulario-accion";
 import { BotonGuia } from "@/components/guia/boton-guia";
+import { OfertaEnLugar } from "@/components/ofertas-app";
 
 export const metadata = { title: "Pagos fijos" };
 
@@ -35,7 +39,7 @@ async function Contenido({ searchParams }: { searchParams: Promise<Record<string
     cargarCatalogos(ctx),
     ctx.supabase
       .from("recurring_rules")
-      .select("id, descripcion, monto, tipo, account_id, category_id, frecuencia, fecha_inicio, proxima_fecha, ocurrencias, activa")
+      .select("id, descripcion, monto, tipo, account_id, cuenta_destino_id, category_id, frecuencia, fecha_inicio, proxima_fecha, ocurrencias, ocurrencias_max, activa, recordar, debt_id, goal_id")
       .order("activa", { ascending: false })
       .order("proxima_fecha"),
     ctx.supabase
@@ -103,15 +107,26 @@ async function Contenido({ searchParams }: { searchParams: Promise<Record<string
         accion={
           <>
             <SelectorMes etiqueta={formatearMes(mes).replace(" de ", " ")} anterior={`/recurrentes?mes=${sumarMeses(mes, -1)}`} siguiente={`/recurrentes?mes=${sumarMeses(mes, 1)}`} />
-            <EnlaceBoton href="/recordatorios" variante="secundario">
-              Recordatorios
-            </EnlaceBoton>
             <BotonGuia id="pago_fijo" />
+            {ctx.puedeEditar && mes === mesDe(fecha) && (
+              <FormularioAccion accion={generarPagosMes} className="hidden md:flex">
+                <BotonEnviar variante="secundario" pendiente="Generando…">
+                  Generar pagos del mes
+                </BotonEnviar>
+              </FormularioAccion>
+            )}
+            {ctx.puedeEditar && (
+              <AccionPrincipal href={`/recurrentes?${mes !== mesDe(fecha) ? `mes=${mes}&` : ""}nuevo=1`} guia="nuevo-pago-fijo">
+                Nuevo pago fijo
+              </AccionPrincipal>
+            )}
           </>
         }
       >
         {`Pagos fijos de ${nombreMes}`}
       </Titulo>
+      <PestanasPagos activa="/recurrentes" />
+      <OfertaEnLugar lugar="pagos" />
 
       <div className="space-y-4 md:space-y-5">
         <Tarjeta>
@@ -228,8 +243,7 @@ async function Contenido({ searchParams }: { searchParams: Promise<Record<string
           </Tarjeta>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-3">
-          <Tarjeta className="lg:col-span-2" titulo="Tus pagos programados" subtitulo="Las reglas que generan los pagos de cada mes">
+        <Tarjeta titulo="Tus pagos programados" subtitulo="Las reglas que generan los pagos de cada mes">
             {reglas?.length ? (
               <ul>
                 {reglas.map((r) => (
@@ -240,7 +254,10 @@ async function Contenido({ searchParams }: { searchParams: Promise<Record<string
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="truncate text-[15px] font-semibold">{r.descripcion}</span>
                           <span className="truncate text-[13px] text-cuerpo">
-                            {ETIQUETA_FRECUENCIA[r.frecuencia]} · {categorias.get(r.category_id)?.nombre} · {nombreCuenta.get(r.account_id) ?? "cuenta archivada"}
+                            {ETIQUETA_FRECUENCIA[r.frecuencia]} ·{" "}
+                            {r.category_id ? categorias.get(r.category_id)?.nombre : `Transferencia a ${nombreCuenta.get(r.cuenta_destino_id ?? "") ?? "otra cuenta"}`} ·{" "}
+                            {nombreCuenta.get(r.account_id) ?? "cuenta archivada"}
+                            {r.ocurrencias_max ? ` · cuota ${Math.min(r.ocurrencias + 1, r.ocurrencias_max)} de ${r.ocurrencias_max}` : ""}
                           </span>
                         </span>
                         <span className="flex flex-col items-end gap-1">
@@ -250,7 +267,7 @@ async function Contenido({ searchParams }: { searchParams: Promise<Record<string
                       </summary>
                       {ctx.puedeEditar && (
                         <div className="mt-3 flex flex-col gap-3 rounded-xl bg-mosaico p-4">
-                          <FormularioRegla regla={r} cuentas={catalogos.cuentas} categorias={catalogos.categorias} hoy={fecha} />
+                          {r.tipo !== "transferencia" && <FormularioRegla regla={r} cuentas={catalogos.cuentas} categorias={catalogos.categorias} hoy={fecha} />}
                           <div className="flex flex-wrap gap-3">
                             <FormularioAccion accion={cambiarEstadoRegla}>
                               <input type="hidden" name="id" value={r.id} />
@@ -277,20 +294,27 @@ async function Contenido({ searchParams }: { searchParams: Promise<Record<string
             )}
           </Tarjeta>
 
-          {ctx.puedeEditar &&
-            (catalogos.cuentas.length ? (
-              <Tarjeta id="nuevo" titulo="Nuevo pago fijo">
-                <FormularioRegla cuentas={catalogos.cuentas} categorias={catalogos.categorias} hoy={fecha} />
-              </Tarjeta>
+        <TarjetaAcademia
+          href="/academia/empieza/pagos-fijos"
+          icono="calendario"
+          etiqueta="Academia · lección de 3 min"
+          titulo="Cómo organizar los pagos fijos para que nada se venza"
+        />
+
+        {ctx.puedeEditar && (
+          <Ventana titulo="Nuevo pago fijo" subtitulo="Un pago que se repite: arriendo, servicios, colegio, planes." guia="form-pago-fijo">
+            {catalogos.cuentas.length ? (
+              <FormularioRegla cuentas={catalogos.cuentas} categorias={catalogos.categorias} hoy={fecha} />
             ) : (
-              <div className="space-y-3">
-                <Aviso tipo="info">Primero crea una cuenta.</Aviso>
-                <EnlaceBoton href="/cuentas" className="w-full">
+              <div className="space-y-3 pb-5">
+                <Aviso tipo="info">Primero crea una cuenta: el pago fijo necesita saber de dónde sale la plata.</Aviso>
+                <EnlaceBoton href="/cuentas?nuevo=1" className="w-full">
                   Crear cuenta
                 </EnlaceBoton>
               </div>
-            ))}
-        </div>
+            )}
+          </Ventana>
+        )}
       </div>
     </>
   );

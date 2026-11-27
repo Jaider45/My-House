@@ -5,7 +5,7 @@ import { Aviso, cx } from "@/components/ui";
 import { enviarAlAsistente } from "./acciones";
 
 /** Reduce fotos grandes a 1600 px en JPEG antes de subirlas: menos espera y menos datos móviles. */
-async function comprimir(archivo: File): Promise<File> {
+export async function comprimir(archivo: File): Promise<File> {
   if (!archivo.type.startsWith("image/") || archivo.size < 600_000) return archivo;
   try {
     const imagen = await createImageBitmap(archivo);
@@ -34,8 +34,8 @@ export function Compositor({ habilitado }: { habilitado: boolean }) {
     datos.delete("archivos");
     const listos = await Promise.all(archivos.map(comprimir));
     // El servidor acepta 30 MB por envío (next.config.ts); más allá la acción ni siquiera llega a ejecutarse.
-    const grande = listos.find((a) => a.size > 10 * 1024 * 1024);
-    if (grande) return { error: `${grande.name} pesa más de 10 MB. Para extractos largos usa Importar extracto.` };
+    const grande = listos.find((a) => a.size > 25 * 1024 * 1024);
+    if (grande) return { error: `${grande.name} pesa más de 25 MB. Para extractos largos usa Importar extracto.` };
     if (listos.reduce((s, a) => s + a.size, 0) > 25 * 1024 * 1024)
       return { error: "Los archivos suman más de 25 MB. Envíalos en dos mensajes." };
     for (const a of listos) datos.append("archivos", a);
