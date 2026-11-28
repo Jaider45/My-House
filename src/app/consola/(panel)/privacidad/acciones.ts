@@ -7,6 +7,7 @@ import { obtenerStaff } from "@/lib/consola/sesion";
 import { correoSolicitudDatos } from "@/lib/correo/correos";
 import { enviarCorreo, sitio } from "@/lib/correo/enviar";
 import { crearClienteServicio, hayServicio, type Servicio } from "@/lib/supabase/servicio";
+import { BUCKET_SUPABASE, obtenerAlmacen } from "@/lib/almacenamiento";
 
 const SIN_PERMISO = "Solo un superadmin atiende solicitudes de datos personales.";
 const TIPOS = ["consulta", "actualizacion", "supresion", "revocatoria", "reclamo"] as const;
@@ -56,16 +57,27 @@ export async function responderSolicitud(_: Estado, datos: FormData): Promise<Es
   return { ok: r.data.estado === "en_tramite" ? "Marcada en trámite." : "Respuesta guardada y enviada al titular." };
 }
 
-/** Borra todos los archivos de un hogar en Storage (carpeta `soportes/<hogar>/`, con subcarpetas). */
-async function borrarArchivos(db: Servicio, carpeta: string): Promise<number> {
+/**
+ * Borra todos los archivos de un hogar: en el bucket en uso (R2 o Supabase) y, si es R2, también lo que haya quedado
+ * de antes en Supabase Storage (decisión 51).
+ */
+async function borrarArchivos(db: Servicio, hogar: string): Promise<number> {
+  const almacen = await obtenerAlmacen();
+  const rutas = await almacen.listar(`${hogar}/`);
+  await almacen.borrar(rutas);
+  return rutas.length + (almacen.proveedor === "r2" ? await borrarDeSupabase(db, hogar) : 0);
+}
+
+/** Supabase Storage: carpeta `soportes/<hogar>/`, con subcarpetas. */
+async function borrarDeSupabase(db: Servicio, carpeta: string): Promise<number> {
   let borrados = 0;
   for (;;) {
-    const { data, error } = await db.storage.from("soportes").list(carpeta, { limit: 1000 });
+    const { data, error } = await db.storage.from(BUCKET_SUPABASE).list(carpeta, { limit: 1000 });
     if (error) throw new Error(`Storage: ${error.message}`);
     const archivos = data.filter((x) => x.id).map((x) => `${carpeta}/${x.name}`);
-    for (const sub of data.filter((x) => !x.id)) borrados += await borrarArchivos(db, `${carpeta}/${sub.name}`);
+    for (const sub of data.filter((x) => !x.id)) borrados += await borrarDeSupabase(db, `${carpeta}/${sub.name}`);
     if (!archivos.length) return borrados;
-    const { error: e } = await db.storage.from("soportes").remove(archivos);
+    const { error: e } = await db.storage.from(BUCKET_SUPABASE).remove(archivos);
     if (e) throw new Error(`Storage: ${e.message}`);
     borrados += archivos.length;
     if (archivos.length < 1000) return borrados;

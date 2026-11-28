@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparParaIa, categoriaPorNombre, claveAgrupar, crearSugeridor, reglasPorAprender, type Fuentes } from ".";
+import { agruparParaIa, categoriaPorNombre, claveAgrupar, codificarNueva, crearSugeridor, leerNueva, nuevaDesdeTexto, opcionesConNueva, reglasPorAprender, type Fuentes } from ".";
 
 const fuentes = (cambios: Partial<Fuentes> = {}): Fuentes => ({
   clases: new Map([
@@ -113,5 +113,35 @@ describe("categoriaPorNombre", () => {
     expect(categoriaPorNombre("MERCADO", opciones)).toBe("c-mercado");
     expect(categoriaPorNombre("Viajes", opciones)).toBeNull();
     expect(categoriaPorNombre(null, opciones)).toBeNull();
+  });
+});
+
+describe("categorías nuevas que propone la IA (decisión 53)", () => {
+  it("lee «Padre › Hija», «Padre > Hija» o solo el padre", () => {
+    expect(nuevaDesdeTexto("Mascotas › Veterinario", "gasto")).toEqual({ clase: "gasto", padre: "Mascotas", nombre: "Veterinario" });
+    expect(nuevaDesdeTexto("  Mascotas >  Peluquería canina ", "gasto")).toEqual({ clase: "gasto", padre: "Mascotas", nombre: "Peluquería canina" });
+    expect(nuevaDesdeTexto("Arriendos recibidos", "ingreso")).toEqual({ clase: "ingreso", padre: "Arriendos recibidos", nombre: null });
+    expect(nuevaDesdeTexto(null, "gasto")).toBeNull();
+    expect(nuevaDesdeTexto("  ", "gasto")).toBeNull();
+  });
+
+  it("viaja como un valor del selector y se recupera igual", () => {
+    const n = { clase: "gasto" as const, padre: "Mascotas", nombre: "Veterinario" };
+    const valor = codificarNueva(n);
+    expect(valor).toBe("nueva:gasto|Mascotas|Veterinario");
+    expect(leerNueva(valor)).toEqual(n);
+    expect(leerNueva(codificarNueva({ clase: "ingreso", padre: "Bonos", nombre: null }))).toEqual({ clase: "ingreso", padre: "Bonos", nombre: null });
+    // La barra vertical no puede romper el valor; una id normal no es nueva.
+    expect(leerNueva(codificarNueva({ clase: "gasto", padre: "A|B", nombre: "C" }))).toEqual({ clase: "gasto", padre: "A/B", nombre: "C" });
+    expect(leerNueva("4f9c0b9e-1111-4222-8333-444455556666")).toBeNull();
+    expect(leerNueva("nueva:otra|X|")).toBeNull();
+  });
+
+  it("el selector muestra la nueva arriba, también si se copió desde otra fila", () => {
+    const existentes = [{ id: "salud", etiqueta: "Salud" }];
+    const sugerencia = { category_id: "nueva:gasto|Mascotas|Veterinario", fuente: "ia" as const, nueva: { clase: "gasto" as const, padre: "Mascotas", nombre: "Veterinario" } };
+    expect(opcionesConNueva(existentes, sugerencia).map((o) => o.etiqueta)).toEqual(["✚ Nueva: Mascotas › Veterinario", "Salud"]);
+    expect(opcionesConNueva(existentes, null, "nueva:gasto|Mascotas|Veterinario")[0]).toMatchObject({ nueva: true, etiqueta: "✚ Nueva: Mascotas › Veterinario" });
+    expect(opcionesConNueva(existentes, null, "salud")).toEqual([{ id: "salud", etiqueta: "Salud", nueva: false }]);
   });
 });

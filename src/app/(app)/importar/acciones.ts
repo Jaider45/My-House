@@ -6,12 +6,15 @@ import { obtenerContexto } from "@/lib/sesion";
 import { idDe, mensajeError, NO_ENCONTRADO, SOLO_LECTURA, type Estado } from "@/lib/acciones";
 import { clasificar, huellas, type Clasificacion, type FilaLeida } from "@/lib/importacion";
 import type { Sugerencia } from "@/lib/categorizacion";
-import { aprenderCategorias, sugerirCategorias } from "@/lib/categorizacion/servidor";
+import { aprenderCategorias, etiquetasPorCodigo, resolverCategorias, sugerirCategorias } from "@/lib/categorizacion/servidor";
 import { validarMovimiento } from "@/lib/ingesta";
 import { hoy, sumarDias } from "@/lib/fechas";
 import { IaNoConfigurada, iaDelHogar, leerExtracto, type UsoIa } from "@/lib/ia";
 import { registrarUsos } from "@/lib/ia/uso";
 import { registrarError } from "@/lib/registro-tecnico";
+import { archivoParaIa, confirmarSubidas, obtenerAlmacen } from "@/lib/almacenamiento";
+import { MB_EXTRACTO } from "@/lib/almacenamiento/tipos";
+import { crearClienteServicio, hayServicio } from "@/lib/supabase/servicio";
 
 const MAX_FILAS = 5000;
 
@@ -86,10 +89,13 @@ export async function importarMovimientos(entrada: {
   cuentaId: string;
   archivo: string;
   mapeo: z.infer<typeof mapeo>;
-  filas: (FilaLeida & { incluir: boolean; category_id: string | null })[];
+  /** `category_id`: id o categoría nueva por crear (`nueva:…`); `etiqueta`: código DIAN que propuso la IA. */
+  filas: (FilaLeida & { incluir: boolean; category_id: string | null; etiqueta?: string | null })[];
   /** Banco del formato reconocido (Catálogos) y filas que no se pudieron leer: métricas de la consola. */
   banco?: string | null;
   invalidas?: number;
+  /** Ruta del PDF del extracto en el bucket (si vino en PDF): queda como soporte del lote. */
+  extracto?: string | null;
   /** Recordar las categorías elegidas como reglas del comercio. */
   aprender?: boolean;
 }): Promise<Resultado> {
@@ -98,9 +104,19 @@ export async function importarMovimientos(entrada: {
       cuentaId: z.uuid(),
       archivo: z.string().trim().min(1).max(200),
       mapeo,
-      filas: z.array(fila.extend({ incluir: z.boolean(), category_id: z.uuid().nullable() })).min(1).max(MAX_FILAS),
+      filas: z
+        .array(
+          fila.extend({
+            incluir: z.boolean(),
+            category_id: z.union([z.uuid(), z.string().regex(/^nueva:(gasto|ingreso)\|[^|]{1,60}\|[^|]{0,60}$/)]).nullable(),
+            etiqueta: z.string().max(40).nullish(),
+          }),
+        )
+        .min(1)
+        .max(MAX_FILAS),
       banco: z.string().trim().max(60).nullish(),
       invalidas: z.number().int().min(0).max(MAX_FILAS).optional(),
+      extracto: z.string().regex(/^[0-9a-f-]{36}\/extractos\/[0-9a-f-]{36}\.pdf$/).nullish(),
       aprender: z.boolean().optional(),
     })
     .safeParse(entrada);
@@ -110,8 +126,18 @@ export async function importarMovimientos(entrada: {
   if (!ctx.puedeEditar) return { error: SOLO_LECTURA };
 
   const hashes = await huellas(cuentaId, filas);
-  const elegidas = filas.map((f, i) => ({ f, hash: hashes[i] })).filter(({ f }) => f.incluir);
-  if (!elegidas.length) return { error: "No marcó ninguna fila para importar." };
+  const marcadas = filas.map((f, i) => ({ f, hash: hashes[i] })).filter(({ f }) => f.incluir);
+  if (!marcadas.length) return { error: "No marcó ninguna fila para importar." };
+
+  // Categorías nuevas que la persona confirmó (decisión 53): se crean antes de importar, todo o nada.
+  let reales: Map<string, string>;
+  try {
+    reales = await resolverCategorias(ctx, marcadas.map(({ f }) => f.category_id));
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "No pude crear las categorías nuevas." };
+  }
+  const elegidas = marcadas.map(({ f, hash }) => ({ f: { ...f, category_id: f.category_id ? (reales.get(f.category_id) ?? null) : null }, hash }));
+  const etiquetas = await etiquetasPorCodigo(ctx, elegidas.map(({ f }) => f.etiqueta));
 
   const { data: lote, error: eLote } = await ctx.supabase
     .from("import_batches")
@@ -124,6 +150,7 @@ export async function importarMovimientos(entrada: {
       filas_duplicadas: 0,
       banco: r.data.banco || null,
       filas_invalidas: r.data.invalidas ?? 0,
+      archivo_ruta: r.data.extracto?.startsWith(`${ctx.hogar.id}/`) ? r.data.extracto : null,
     })
     .select("id")
     .single();
@@ -141,7 +168,9 @@ export async function importarMovimientos(entrada: {
       origen: "importacion",
     });
     if (!v.ok) return { error: `Fila ${f.fila}: ${v.error}` };
-    registros.push({ ...v.movimiento, household_id: ctx.hogar.id, import_batch_id: lote.id, import_hash: hash });
+    // La etiqueta DIAN de la categoría la pone el trigger de la base; aquí solo la que la IA reconoció en la fila.
+    const tax = f.etiqueta ? etiquetas.get(f.etiqueta) : undefined;
+    registros.push({ ...v.movimiento, ...(tax ? { tax_tag_id: tax } : {}), household_id: ctx.hogar.id, import_batch_id: lote.id, import_hash: hash });
   }
 
   const { data: insertadas, error } = await ctx.supabase
@@ -178,10 +207,19 @@ export async function deshacerLote(_: Estado, datos: FormData): Promise<Estado> 
   if (!ctx.puedeEditar) return { error: SOLO_LECTURA };
   const id = idDe(datos);
   if (!id) return { error: NO_ENCONTRADO };
-  // Borrar el lote borra en cascada sus movimientos.
-  const { data, error } = await ctx.supabase.from("import_batches").delete().eq("id", id).select("id");
+  // Borrar el lote borra en cascada sus movimientos. El PDF del extracto (si lo hay) se borra del bucket.
+  const { data, error } = await ctx.supabase.from("import_batches").delete().eq("id", id).select("id, archivo_ruta");
   if (error) return { error: mensajeError(error) };
   if (!data.length) return { error: NO_ENCONTRADO };
+  const ruta = data[0].archivo_ruta;
+  if (ruta && hayServicio()) {
+    try {
+      await (await obtenerAlmacen()).borrar([ruta]);
+      await crearClienteServicio().rpc("archivos_olvidar", { p_rutas: [ruta] });
+    } catch {
+      // Si el bucket no responde, el archivo queda; la importación ya se deshizo.
+    }
+  }
   revalidatePath("/importar");
   revalidatePath("/movimientos");
   revalidatePath("/");
@@ -192,24 +230,26 @@ export async function deshacerLote(_: Estado, datos: FormData): Promise<Estado> 
  * Lee un extracto en PDF con el modelo y devuelve sus filas (fecha, descripción, valor con signo) para que el
  * importador las trate igual que un CSV: mismo mapeo, mismas huellas y la misma detección de duplicados.
  */
-export async function leerExtractoPdf(datos: FormData): Promise<{ filas?: { fecha: string; descripcion: string; valor: number }[]; banco?: string | null; error?: string }> {
+export async function leerExtractoPdf(ruta: string): Promise<{ filas?: { fecha: string; descripcion: string; valor: number }[]; banco?: string | null; error?: string }> {
   const ctx = await obtenerContexto();
   if (!ctx.puedeEditar) return { error: SOLO_LECTURA };
-  const archivo = datos.get("archivo");
-  if (!(archivo instanceof File) || archivo.type !== "application/pdf") return { error: "Elige un archivo PDF." };
-  if (archivo.size > 20 * 1024 * 1024) return { error: "El PDF pesa más de 20 MB: divídelo por meses." };
-  // El cupo de IA se reserva en paralelo con la lectura del archivo y la configuración del hogar.
-  const [ia, cupo, base64] = await Promise.all([
+  if (typeof ruta !== "string" || !ruta.startsWith(`${ctx.hogar.id}/extractos/`)) return { error: "Elige un archivo PDF." };
+  // El PDF ya está en el bucket (lo subió el navegador): se confirma con HEAD en paralelo con el cupo de IA.
+  const [ia, cupo, archivo] = await Promise.all([
     iaDelHogar(ctx),
     ctx.supabase.rpc("reservar_uso_ia", { p_hogar: ctx.hogar.id, p_tipo: "extracto" }),
-    archivo.arrayBuffer().then((b) => Buffer.from(b).toString("base64")),
+    obtenerAlmacen()
+      .then(async (almacen) => ({ almacen, subido: (await confirmarSubidas(ctx.supabase, almacen, [ruta], "extracto", MB_EXTRACTO * 1024 * 1024))[0] }))
+      .catch((e: unknown) => (e instanceof Error ? e : new Error("No pude recibir el PDF."))),
   ]);
+  if (archivo instanceof Error) return { error: archivo.message };
   if (!ia) return { error: new IaNoConfigurada().message };
   if (cupo.error) return { error: mensajeError(cupo.error) };
   const usos: UsoIa[] = [];
   const inicio = Date.now();
   try {
-    const { banco, filas } = await leerExtracto(ia, { mime: "application/pdf", base64, nombre: archivo.name }, hoy(), (u) => usos.push(u)).finally(() =>
+    const pdf = await archivoParaIa(archivo.almacen, archivo.subido);
+    const { banco, filas } = await leerExtracto(ia, pdf, hoy(), (u) => usos.push(u)).finally(() =>
       registrarUsos(ctx, usos, Date.now() - inicio),
     );
     if (!filas.length) return { error: "No encontré movimientos en ese PDF. ¿Es un extracto?" };
@@ -217,7 +257,7 @@ export async function leerExtractoPdf(datos: FormData): Promise<{ filas?: { fech
     return { banco, filas };
   } catch (e) {
     const mensaje = e instanceof Error ? e.message : "No pude leer el PDF.";
-    await registrarError(ctx, "importacion", mensaje, { archivo: archivo.name.slice(0, 120), bytes: archivo.size, proveedor: ia.proveedor, modelo: ia.modelo });
+    await registrarError(ctx, "importacion", mensaje, { archivo: (archivo.subido.nombre ?? "").slice(0, 120), bytes: archivo.subido.bytes, proveedor: ia.proveedor, modelo: ia.modelo });
     return { error: mensaje };
   }
 }

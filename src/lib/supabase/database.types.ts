@@ -181,6 +181,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"archivos": {
+                  Row: {
+                    "bytes": number,"creado": string,"estado": string,"household_id": string,"id": string,"mime": string,"nombre": string | null,"origen": string,"ruta": string,"subido_por": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bytes": number,"creado"?: string,"estado"?: string,"household_id": string,"id"?: string,"mime": string,"nombre"?: string | null,"origen": string,"ruta": string,"subido_por"?: string | null
+                  }
+                  Update: {
+                    "bytes"?: number,"creado"?: string,"estado"?: string,"household_id"?: string,"id"?: string,"mime"?: string,"nombre"?: string | null,"origen"?: string,"ruta"?: string,"subido_por"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "archivos_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"assistant_messages": {
                   Row: {
                     "autor": string,"created_at": string,"created_by": string | null,"household_id": string,"id": string,"receipt_ids": (string)[],"texto": string
@@ -363,14 +383,14 @@ isOneToOne: false
                   ]
                 },"categories": {
                   Row: {
-                    "archivada": boolean,"clase": Database["public"]['Enums']["categoria_clase"],"created_at": string,"es_esencial": boolean,"excluir_de_costo_vida": boolean,"household_id": string,"id": string,"nombre": string,"padre_id": string | null,"tipo": Database["public"]['Enums']["categoria_tipo"]
+                    "archivada": boolean,"clase": Database["public"]['Enums']["categoria_clase"],"created_at": string,"es_esencial": boolean,"excluir_de_costo_vida": boolean,"household_id": string,"id": string,"nombre": string,"padre_id": string | null,"tax_tag_id": string | null,"tipo": Database["public"]['Enums']["categoria_tipo"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "archivada"?: boolean,"clase"?: Database["public"]['Enums']["categoria_clase"],"created_at"?: string,"es_esencial"?: boolean,"excluir_de_costo_vida"?: boolean,"household_id": string,"id"?: string,"nombre": string,"padre_id"?: string | null,"tipo"?: Database["public"]['Enums']["categoria_tipo"]
+                    "archivada"?: boolean,"clase"?: Database["public"]['Enums']["categoria_clase"],"created_at"?: string,"es_esencial"?: boolean,"excluir_de_costo_vida"?: boolean,"household_id": string,"id"?: string,"nombre": string,"padre_id"?: string | null,"tax_tag_id"?: string | null,"tipo"?: Database["public"]['Enums']["categoria_tipo"]
                   }
                   Update: {
-                    "archivada"?: boolean,"clase"?: Database["public"]['Enums']["categoria_clase"],"created_at"?: string,"es_esencial"?: boolean,"excluir_de_costo_vida"?: boolean,"household_id"?: string,"id"?: string,"nombre"?: string,"padre_id"?: string | null,"tipo"?: Database["public"]['Enums']["categoria_tipo"]
+                    "archivada"?: boolean,"clase"?: Database["public"]['Enums']["categoria_clase"],"created_at"?: string,"es_esencial"?: boolean,"excluir_de_costo_vida"?: boolean,"household_id"?: string,"id"?: string,"nombre"?: string,"padre_id"?: string | null,"tax_tag_id"?: string | null,"tipo"?: Database["public"]['Enums']["categoria_tipo"]
                   }
                   Relationships: [
                     {
@@ -385,6 +405,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "categories"
       referencedColumns: ["id","household_id"]
+    },{
+      foreignKeyName: "categories_tax_tag_id_fkey"
+      columns: ["tax_tag_id"]
+isOneToOne: false
+      referencedRelation: "tax_tags"
+      referencedColumns: ["id"]
     }
                   ]
                 },"cobros": {
@@ -418,6 +444,20 @@ isOneToOne: false
       referencedRelation: "planes"
       referencedColumns: ["codigo"]
     }
+                  ]
+                },"codigos_respaldo": {
+                  Row: {
+                    "creado": string,"hash": string,"id": number,"usado": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "creado"?: string,"hash": string,"id"?: never,"usado"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "creado"?: string,"hash"?: string,"id"?: never,"usado"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"comisiones": {
                   Row: {
@@ -791,14 +831,14 @@ isOneToOne: false
                   ]
                 },"import_batches": {
                   Row: {
-                    "account_id": string,"archivo_nombre": string,"banco": string | null,"created_at": string,"created_by": string | null,"filas_duplicadas": number,"filas_importadas": number,"filas_invalidas": number,"filas_total": number,"household_id": string,"id": string
+                    "account_id": string,"archivo_nombre": string,"archivo_ruta": string | null,"banco": string | null,"created_at": string,"created_by": string | null,"filas_duplicadas": number,"filas_importadas": number,"filas_invalidas": number,"filas_total": number,"household_id": string,"id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id": string,"archivo_nombre": string,"banco"?: string | null,"created_at"?: string,"created_by"?: string | null,"filas_duplicadas": number,"filas_importadas": number,"filas_invalidas"?: number,"filas_total": number,"household_id": string,"id"?: string
+                    "account_id": string,"archivo_nombre": string,"archivo_ruta"?: string | null,"banco"?: string | null,"created_at"?: string,"created_by"?: string | null,"filas_duplicadas": number,"filas_importadas": number,"filas_invalidas"?: number,"filas_total": number,"household_id": string,"id"?: string
                   }
                   Update: {
-                    "account_id"?: string,"archivo_nombre"?: string,"banco"?: string | null,"created_at"?: string,"created_by"?: string | null,"filas_duplicadas"?: number,"filas_importadas"?: number,"filas_invalidas"?: number,"filas_total"?: number,"household_id"?: string,"id"?: string
+                    "account_id"?: string,"archivo_nombre"?: string,"archivo_ruta"?: string | null,"banco"?: string | null,"created_at"?: string,"created_by"?: string | null,"filas_duplicadas"?: number,"filas_importadas"?: number,"filas_invalidas"?: number,"filas_total"?: number,"household_id"?: string,"id"?: string
                   }
                   Relationships: [
                     {
@@ -813,6 +853,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "accounts"
       referencedColumns: ["id","household_id"]
+    },{
+      foreignKeyName: "import_batches_archivo_ruta_fkey"
+      columns: ["archivo_ruta"]
+isOneToOne: false
+      referencedRelation: "archivos"
+      referencedColumns: ["ruta"]
     },{
       foreignKeyName: "import_batches_household_id_fkey"
       columns: ["household_id"]
@@ -845,6 +891,20 @@ isOneToOne: false
                   }
                   Update: {
                     "created_at"?: string,"huella"?: string,"id"?: never
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"intentos_respaldo": {
+                  Row: {
+                    "creado": string,"id": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "creado"?: string,"id"?: never,"user_id": string
+                  }
+                  Update: {
+                    "creado"?: string,"id"?: never,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -1090,6 +1150,20 @@ isOneToOne: false
       referencedRelation: "transactions"
       referencedColumns: ["id","household_id"]
     }
+                  ]
+                },"recuperaciones_2fa": {
+                  Row: {
+                    "actualizado": string,"cancelar_hash": string | null,"codigo_hash": string,"codigo_vence": string,"creado": string,"estado": string,"id": string,"intentos": number,"listo_desde": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado"?: string,"cancelar_hash"?: string | null,"codigo_hash": string,"codigo_vence": string,"creado"?: string,"estado"?: string,"id"?: string,"intentos"?: number,"listo_desde"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "actualizado"?: string,"cancelar_hash"?: string | null,"codigo_hash"?: string,"codigo_vence"?: string,"creado"?: string,"estado"?: string,"id"?: string,"intentos"?: number,"listo_desde"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"recurring_rules": {
                   Row: {
@@ -1569,6 +1643,24 @@ isOneToOne: false
               "compras_consumos": number,"consignaciones": number,"consumos_tarjeta": number,"ingresos_brutos": number,"member_id": string,"nombre": string,"patrimonio_bruto": number
             }[]
                            },
+"aplicar_recuperacion_2fa":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"archivo_confirmar":
+{ Args: { "p_bytes": number,"p_ruta": string }; Returns: Json
+                           },
+"archivo_reservar":
+{ Args: { "p_bytes": number,"p_hogar": string,"p_mime": string,"p_nombre"?: string,"p_origen": string }; Returns: string
+                           },
+"archivos_olvidar":
+{ Args: { "p_rutas": (string)[] }; Returns: number
+                           },
+"archivos_pendientes_viejos":
+{ Args: { "p_limite"?: number }; Returns: string[]
+                           },
+"borrar_mis_codigos_respaldo":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "campana_avance":
 { Args: { "p_alcance": number,"p_cursor": string,"p_enviados": number,"p_id": string,"p_termino": boolean }; Returns: undefined
                            },
@@ -1614,6 +1706,9 @@ isOneToOne: false
 "cancelar_al_vencer":
 { Args: { "p_cancelar": boolean,"p_hogar": string }; Returns: undefined
                            },
+"cancelar_mi_recuperacion_2fa":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "cerrar_oferta":
 { Args: { "p_id": string }; Returns: undefined
                            },
@@ -1636,6 +1731,9 @@ isOneToOne: false
 { Args: { "p_hoy": string }; Returns: {
               "email": string,"fuente_id": number,"household_id": string,"intentos": number,"metodo_pago_id": string,"monto": number,"referencia": string
             }[]
+                           },
+"codigos_respaldo_disponibles":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "consola_academia":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -2166,6 +2264,9 @@ isOneToOne: false
 "elegir_hogar":
 { Args: { "p_hogar": string }; Returns: undefined
                            },
+"generar_codigos_respaldo":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
 "generar_pagos_mes":
 { Args: { "p_household": string }; Returns: number
                            },
@@ -2183,6 +2284,9 @@ isOneToOne: false
                            },
 "guardar_presupuesto":
 { Args: { "p_hogar": string,"p_items": Json }; Returns: undefined
+                           },
+"importar_categorias":
+{ Args: { "p_hogar": string,"p_items": Json }; Returns: Json
                            },
 "ingreso_bloqueado":
 { Args: { "p_email": string }; Returns: number
@@ -2213,6 +2317,9 @@ isOneToOne: false
                            },
 "mi_plan":
 { Args: { "p_hogar": string }; Returns: Json
+                           },
+"mi_recuperacion_2fa":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "mis_clientes":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -2250,6 +2357,15 @@ isOneToOne: false
                            },
 "quitar_metodo_pago":
 { Args: { "p_hogar": string }; Returns: undefined
+                           },
+"recuperacion_2fa_cancelar":
+{ Args: { "p_token": string }; Returns: boolean
+                           },
+"recuperacion_2fa_confirmar":
+{ Args: { "p_clave": string,"p_codigo": string,"p_user": string }; Returns: Json
+                           },
+"recuperacion_2fa_solicitar":
+{ Args: { "p_user": string }; Returns: string
                            },
 "registrar_costo_ia":
 { Args: { "p_entrada": number,"p_hogar": string,"p_modelo": string,"p_ms": number,"p_salida": number }; Returns: undefined
@@ -2314,6 +2430,9 @@ isOneToOne: false
 { Args: { "p_desde": string,"p_hasta": string,"p_household": string }; Returns: {
               "cantidad": number,"category_id": string,"estado": Database["public"]['Enums']["mov_estado"],"mes": string,"tipo": Database["public"]['Enums']["mov_tipo"],"total": number
             }[]
+                           },
+"usar_codigo_respaldo":
+{ Args: { "p_codigo": string }; Returns: boolean
                            },
 "ver_invitacion":
 { Args: { "p_token": string }; Returns: {

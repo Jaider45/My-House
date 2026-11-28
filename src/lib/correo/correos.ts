@@ -213,6 +213,68 @@ export function correoSeguridad(d: { nombre: string; dispositivo: string; lugar:
   };
 }
 
+// ── Recuperar la cuenta sin la app autenticadora (decisión 50) ───────────────────
+
+export function correoCodigoRecuperar2fa(d: { nombre: string; codigo: string; minutos: number }): Contenido {
+  return {
+    asunto: `Tu código para recuperar tu cuenta: ${d.codigo}`,
+    vistaPrevia: `Úsalo en los próximos ${d.minutos} minutos.`,
+    etiqueta: "Seguridad",
+    icono: { nombre: "configuracion", tono: "claro" },
+    titulo: "Recupera tu cuenta",
+    intro: `${hola(d.nombre)} pediste quitar la verificación en dos pasos porque no tienes tu app autenticadora. Escribe este código en My House junto con tu contraseña.`,
+    codigo: { valor: `${d.codigo.slice(0, 3)} ${d.codigo.slice(3)}`, nota: `Vence en ${d.minutos} minutos` },
+    nota: { texto: "Si no lo pediste, alguien conoce tu contraseña: cámbiala ahora. Sin este código no puede seguir.", tono: "alerta" },
+    porque: CUENTA,
+  };
+}
+
+export function correoRecuperacion2faEnCurso(d: { nombre: string; listo: string; urlCancelar: string }): Contenido {
+  return {
+    asunto: "Vamos a quitar la verificación en dos pasos de tu cuenta",
+    vistaPrevia: `Desde el ${d.listo}. Si no fuiste tú, cancélalo.`,
+    etiqueta: "Seguridad",
+    icono: { nombre: "alertas", tono: "alerta" },
+    titulo: "Recuperación en curso",
+    intro: `${hola(d.nombre)} confirmaste que perdiste tu app autenticadora. Por seguridad esperamos 24 horas antes de quitar la verificación en dos pasos.`,
+    tarjeta: { filas: [{ k: "Podrás entrar sin el código desde", v: d.listo }] },
+    nota: { texto: "Si no fuiste tú, cancélalo ahora y cambia tu contraseña: alguien la conoce y tiene acceso a tu correo. Si entras con tu autenticador, también se cancela.", tono: "error" },
+    botones: [{ texto: "No fui yo: cancelar", url: d.urlCancelar }],
+    porque: CUENTA,
+  };
+}
+
+export function correo2faQuitada(d: { nombre: string; como: "codigo" | "correo"; urlSeguridad: string; urlRecuperar: string }): Contenido {
+  return {
+    asunto: "Quitamos la verificación en dos pasos de tu cuenta",
+    vistaPrevia: "Actívala de nuevo con tu celular nuevo.",
+    etiqueta: "Seguridad",
+    icono: { nombre: "configuracion", tono: "claro" },
+    titulo: "Tu cuenta ya no pide el código",
+    intro: `${hola(d.nombre)} quitamos la verificación en dos pasos ${d.como === "codigo" ? "con uno de tus códigos de respaldo" : "tras la espera de 24 horas"} y cerramos tu sesión en los demás dispositivos. Actívala de nuevo para seguir protegido.`,
+    nota: { texto: "Si no fuiste tú, cambia tu contraseña de inmediato y marca «Cerrar sesión en mis otros dispositivos».", tono: "error" },
+    botones: [
+      { texto: "Activar de nuevo", url: d.urlSeguridad },
+      { texto: "No fui yo", url: d.urlRecuperar },
+    ],
+    porque: CUENTA,
+  };
+}
+
+export function correoRecuperacion2faCancelada(d: { nombre: string; urlRecuperar: string }): Contenido {
+  return {
+    asunto: "Cancelamos una recuperación de tu cuenta",
+    vistaPrevia: "Alguien pidió quitar tu verificación en dos pasos.",
+    etiqueta: "Seguridad",
+    icono: { nombre: "alertas", tono: "alerta" },
+    titulo: "Tu verificación sigue activa",
+    intro: `${hola(d.nombre)} entraste con tu app autenticadora, así que cancelamos la solicitud para quitar la verificación en dos pasos que estaba en curso.`,
+    nota: { texto: "Si tú no la pediste, alguien conoce tu contraseña y entró a tu correo: cambia las dos ahora.", tono: "error" },
+    botones: [{ texto: "Cambiar mi contraseña", url: d.urlRecuperar }],
+    porque: CUENTA,
+  };
+}
+
 export function correoRecordatorio(d: {
   nombre: string;
   hogar: string;

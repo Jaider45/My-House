@@ -7,7 +7,7 @@ import { Aviso, clasesBoton, cx } from "@/components/ui";
 import { Icono, type NombreIcono } from "@/components/marca";
 import { MarcoVentana } from "@/components/ui/ventana";
 import { BotonGuia } from "@/components/guia/boton-guia";
-import { comprimir } from "../comprobantes/chat";
+import { adjuntarComprobantes } from "../comprobantes/chat";
 import { enviarAlAsistente } from "../comprobantes/acciones";
 import { RegistroRapido, type Sugerencia } from "./registro-rapido";
 import type { Categoria } from "@/lib/categorias";
@@ -104,11 +104,8 @@ function SubirComprobantes({ habilitado }: { habilitado: boolean }) {
   const adjuntar = useRef<HTMLInputElement>(null);
   const camara = useRef<HTMLInputElement>(null);
   const [estado, accion, enviando] = useActionState(async (previo: Awaited<ReturnType<typeof enviarAlAsistente>>, datos: FormData) => {
-    datos.delete("archivos");
-    const listos = await Promise.all(archivos.map(comprimir));
-    const grande = listos.find((a) => a.size > 25 * 1024 * 1024);
-    if (grande) return { error: `${grande.name} pesa más de 25 MB. Para extractos largos usa Importar extracto.` };
-    for (const a of listos) datos.append("archivos", a);
+    const fallo = await adjuntarComprobantes(archivos, datos);
+    if (fallo) return { error: fallo };
     const r = await enviarAlAsistente(previo, datos);
     if (!r?.error) setArchivos([]);
     return r;

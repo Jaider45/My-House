@@ -8,13 +8,15 @@ import type { Categoria } from "@/lib/categorias";
 import { eliminarCategoria, guardarCategoria } from "./acciones";
 
 type Props = {
-  categoria?: Categoria;
+  categoria?: Categoria & { tax_tag_id?: string | null };
+  /** Etiquetas DIAN del país del hogar (la que heredan los movimientos de esta categoría). */
+  etiquetas?: { id: string; nombre: string }[];
   /** Para crear: clase y, si es subcategoría, su padre (hereda tipo y esencial). */
   clase: Categoria["clase"];
   padre?: Categoria;
 };
 
-export function FormularioCategoria({ categoria, clase, padre }: Props) {
+export function FormularioCategoria({ categoria, clase, padre, etiquetas = [] }: Props) {
   const [estado, accion] = useActionState(guardarCategoria, null);
   const base = categoria ?? padre;
   return (
@@ -42,6 +44,16 @@ export function FormularioCategoria({ categoria, clase, padre }: Props) {
             defaultChecked={base?.excluir_de_costo_vida}
           />
         </>
+      )}
+      {etiquetas.length > 0 && (
+        <Selector etiqueta="Etiqueta DIAN de sus movimientos" name="tax_tag_id" defaultValue={categoria?.tax_tag_id ?? ""}>
+          <option value="">Ninguna</option>
+          {etiquetas.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.nombre}
+            </option>
+          ))}
+        </Selector>
       )}
       <MensajeEstado estado={estado} />
       <BotonEnviar variante={categoria ? "primario" : "secundario"} className="w-full">

@@ -12,6 +12,7 @@ import {
   procesarTransaccion,
 } from "@/lib/pagos/servidor";
 import { referenciaIntento } from "@/lib/pagos/wompi";
+import { obtenerAlmacen } from "@/lib/almacenamiento";
 import { correoMora, correoPlanGratis, correoPruebaTermina, correoRenovacion } from "@/lib/correo/correos";
 import type { Contenido } from "@/lib/correo/plantilla";
 import { enviarCorreo, sitio } from "@/lib/correo/enviar";
@@ -198,8 +199,26 @@ export async function GET(request: NextRequest) {
 
   // Retención (Ley 1581): el detalle de correos y el registro técnico se borran a los 90 días.
   const { data: purgados } = await db.rpc("purgar_retencion");
+  const archivosHuerfanos = await limpiarSubidasPendientes(db);
   // Ajustes de la plataforma → Avisos para el equipo: tickets urgentes sin respuesta y servicios caídos.
   const avisosEquipo = await revisarAvisosEquipo(db, hoy);
-  console.info("[cobros]", hoy, JSON.stringify({ ...resumen, debitos, campanas, avisosLegales, purgados, avisosEquipo }));
-  return NextResponse.json({ hoy, ...resumen, debitos, campanas, avisosLegales, purgados, avisosEquipo });
+  console.info("[cobros]", hoy, JSON.stringify({ ...resumen, debitos, campanas, avisosLegales, purgados, archivosHuerfanos, avisosEquipo }));
+  return NextResponse.json({ hoy, ...resumen, debitos, campanas, avisosLegales, purgados, archivosHuerfanos, avisosEquipo });
+}
+
+/**
+ * Subidas apartadas hace más de un día que nunca se confirmaron (la persona cerró la pantalla a mitad de camino): se
+ * borra el objeto si alcanzó a llegar al bucket y luego el registro, para que no ocupen cupo del plan (decisión 51).
+ */
+async function limpiarSubidasPendientes(db: ReturnType<typeof crearClienteServicio>): Promise<number> {
+  const { data: rutas } = await db.rpc("archivos_pendientes_viejos", { p_limite: 500 });
+  if (!rutas?.length) return 0;
+  try {
+    await (await obtenerAlmacen()).borrar(rutas);
+  } catch (e) {
+    console.error("[cobros] no pude borrar subidas pendientes:", e instanceof Error ? e.message : e);
+    return 0;
+  }
+  const { data } = await db.rpc("archivos_olvidar", { p_rutas: rutas });
+  return data ?? 0;
 }

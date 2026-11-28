@@ -448,6 +448,66 @@ sección Admin SaaS del lienzo «My House — Pantallas webapp», `project/Admin
     «Categorizar» propone por comercio (1000 sin categoría más recientes), la persona confirma y se aplica solo a lo
     que sigue sin categoría.
 
+50. Recuperar la cuenta sin la app autenticadora (migración `recuperar_2fa`, `src/lib/dos-pasos` puro). En `/mfa`
+    (sesión AAL1: ya puso la contraseña) «¿Perdiste tu autenticador?» ofrece dos vías. **Códigos de respaldo**: 10 de
+    un solo uso (`XXXXX-XXXXX`, sin 0/O/1/I), se entregan al confirmar la 2FA en Seguridad (copiar/descargar, se ven
+    una vez; en la base solo sha256); `generar_codigos_respaldo` exige AAL2; `usar_codigo_respaldo` quita la 2FA al
+    instante (5 equivocados por hora). **Por correo**: código de 6 dígitos (30 min, máx. 3 por hora) que solo genera el
+    servidor (`recuperacion_2fa_solicitar`, service_role: si lo diera la API, la sesión bastaría) + contraseña si la
+    cuenta tiene (Google no) → `esperando` 24 h → «Quitar la verificación y entrar». Correo con enlace «No fui yo»
+    (`/recuperar/cancelar-2fa?t=`, botón y no GET por los antivirus de correo) y, si la persona entra con su
+    autenticador, `verificarMfa` la cancela sola y le avisa. Quitar = `private.quitar_2fa`: factores, códigos y las
+    demás sesiones (conserva la actual: `session_id` del JWT); después `refreshSession` (el JWT deja de traer
+    `mfa_activa`) y a `/ajustes/seguridad?recuperada=1`. Correos con etiqueta `dos-pasos` (no apagables).
+    **El equipo (`platform_staff`) no puede recuperarse solo**: su 2FA protege la consola. Lo restablece otro
+    superadmin (Consola → Usuarios, que ahora también borra códigos) o `node scripts/restablecer-2fa.mjs correo`.
+    Mensajes de error de estas funciones sin `errcode 42501`: `mensajeError` los cambiaría por «No tienes permiso».
+
+51. Archivos directo al bucket (migración `almacenamiento`, `src/lib/almacenamiento`). **Los bytes nunca pasan por el
+    servidor de la app**: `subirArchivo` (navegador) → `prepararSubida` (acción: tipo/tamaño + `archivo_reservar` en la
+    base: rol, tipos por origen, 25 MB y cupo del plan; devuelve la ruta `<hogar>/<comprobantes|extractos>/<uuid>.<ext>`)
+    → URL firmada → PUT directo → la acción que procesa recibe solo rutas y `confirmarSubidas` (HEAD, sin bajar nada) +
+    `archivo_confirmar` (el tipo sale de lo apartado, no del navegador). La IA lee por URL firmada de 15 min
+    (`archivoParaIa`; Claude `source.type: "url"`, OpenAI `file_url`/`image_url`); solo en local, donde la IA no alcanza
+    127.0.0.1, el servidor baja el archivo. Dos buckets con la misma interfaz (`obtenerAlmacen`): **Cloudflare R2** si
+    está la integración `r2` (consola o `R2_*`; al conectar se prueba y se pone el CORS) o Supabase Storage `soportes`.
+    Cliente S3 propio sin SDK (`s3.ts`; firma SigV4 en `s3-firma.ts`, probada con el vector oficial de AWS y contra el S3
+    de Supabase local, que habla el mismo protocolo que R2: así se prueba sin cuenta de Cloudflare). Sin RLS en R2: la
+    tabla `archivos` lleva tamaño y estado (pendiente/subido) y solo se firman rutas leídas antes con RLS
+    (`attachments`, `receipts`). `almacenamiento_mb` = `archivos` + lo de Supabase aún no registrado. El cron
+    `/api/cobros` borra reservas sin confirmar de más de 1 día. El PDF de un extracto queda en
+    `import_batches.archivo_ruta` y se borra al deshacer. `bodySizeLimit` bajó a 4 MB (Vercel corta en 4,5 MB).
+    Migrar lo que había en Supabase: `node scripts/migrar-soportes-r2.mjs` (idempotente; `--borrar` libera Supabase).
+
+52. Importar categorías en bloque (Categorías → «Importar categorías», ventana `?nuevo=importar`; migración
+    `categorias_importar`). `src/lib/categorias/importar.ts` (puro, en el navegador: el archivo no se sube) lee CSV o lo
+    pegado de Excel con encabezados (Categoría, Subcategoría, Clase, Tipo, Esencial, Etiqueta DIAN; `,` `;` o tab), una
+    por línea (`Padre > Hija`, también `›` `/` `:`) o con sangría; vista previa «Nueva / Ya existe». La base hace el resto
+    con `importar_categorias` (`security invoker`, todo o nada, máx. 500): compara nombres con `private.clave_nombre`
+    (sin tildes, mayúsculas ni espacios de más), reutiliza lo que existe sin modificarlo (salvo poner la etiqueta DIAN si
+    no tenía) y devuelve las ids por `clase|padre|hija`. Plantilla descargable en la ventana.
+
+53. Categorizar con categorías nuevas y etiqueta DIAN. **Nuevas**: si ninguna categoría sirve, la IA propone
+    `nueva_categoria` («Padre › Hija», reusando una principal existente); viaja como `nueva:<clase>|<padre>|<hija>` en
+    el mismo campo que una id (`codificarNueva`/`leerNueva`, `opcionesConNueva` la pone arriba del selector con «✚») y
+    solo se crea al aplicar, con `resolverCategorias` → `importar_categorias`. Si ya existe con ese nombre, se usa esa.
+    Funciona en el importador y en «Categorizar». **DIAN**: `categories.tax_tag_id` (etiqueta sugerida; se edita en
+    Categorías e importa con la columna «Etiqueta DIAN»; las categorías base ya traían `etiqueta_dian` y ahora pasa al
+    hogar, también a los existentes). El trigger `transactions_etiqueta_categoria` copia la etiqueta de la categoría al
+    movimiento sin etiqueta al crearlo o cambiarle la categoría (todo lo que registra: a mano, importación, comprobantes,
+    pagos fijos). Además la IA puede proponer `etiqueta_dian` por movimiento (4×1000 → gmf…); se guarda solo donde no
+    haya otra y solo si la persona dejó la categoría que propuso la IA.
+
+54. Análisis de gastos (`/gastos`, pestaña «Análisis» de Movimientos; `src/lib/analisis` puro). Periodo: este mes,
+    3 o 12 meses, contra el anterior del mismo largo (el mes en curso contra el anterior hasta el mismo día). Solo
+    gastos confirmados y sin las categorías «no es costo de vida» (ahorro). Cifras grandes (total y variación, lo que
+    más pesa, hormigas), barras horizontales por categoría principal (una serie, monto y % escritos, se abren en
+    subcategorías), columnas por mes (6 o 12; el mes en curso en teja, con leyenda) y tablas de comercios y hormigas.
+    CSS en componentes de servidor, sin librerías. **Gasto hormiga**: compra ≤ `config.hormiga.tope` ($ 25.000) en
+    categoría variable no esencial (o sin categoría), de un comercio (`patronDe`) que se repite `veces` (4) o más por mes
+    en promedio; «al año» = promedio mensual × 12. El admin lo ajusta en la misma pantalla. Consultas de a 1000 filas
+    (PostgREST corta ahí). Comercio visible: `bonito()` quita «COMPRA EN», «PAGO PSE»… y números del final.
+
 ## Entorno local: problemas conocidos
 - Si el disco se llena mientras Docker descarga imágenes, pueden quedar archivos de 0 bytes en las capas
   (pasó con `storage-api`: migraciones vacías y Storage arrancaba sin tablas). Síntoma: `relation "storage.buckets"

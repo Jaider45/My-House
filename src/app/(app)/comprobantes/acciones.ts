@@ -7,7 +7,8 @@ import { idDe, mensajeError, NO_ENCONTRADO, SOLO_LECTURA, type Estado } from "@/
 import { formatearCOP } from "@/lib/dinero";
 import { hoy } from "@/lib/fechas";
 import { aplicarPar, conciliar } from "@/lib/conciliacion/servidor";
-import { entornoIa, IaNoConfigurada, leerComprobante, type Archivo, type UsoIa } from "@/lib/ia";
+import { entornoIa, IaNoConfigurada, leerComprobante, type UsoIa } from "@/lib/ia";
+import { archivoParaIa, confirmarSubidas, obtenerAlmacen, type Almacen, type ArchivoSubido } from "@/lib/almacenamiento";
 import { registrarUsos } from "@/lib/ia/uso";
 import { registrarError } from "@/lib/registro-tecnico";
 import { resolverIa } from "@/lib/ia/proveedores";
@@ -18,7 +19,6 @@ import { CONFIANZA_MINIMA, decidir, patronDe, reglasGlobalesDelHogar, type Decis
 
 type Ctx = Awaited<ReturnType<typeof obtenerContexto>>;
 
-const MIMES = ["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"];
 const MAX_ARCHIVOS = 5;
 
 function refrescar() {
@@ -82,14 +82,6 @@ async function registrar(ctx: Ctx, d: Extract<Decision, { accion: "registrar" | 
   return data.id;
 }
 
-/** Sube el archivo a Storage. Si Storage no responde, el comprobante se procesa igual, sin copia guardada. */
-async function guardarArchivo(ctx: Ctx, id: string, archivo: File): Promise<string | null> {
-  const extension = archivo.type === "application/pdf" ? "pdf" : (archivo.type.split("/")[1] ?? "jpg");
-  const ruta = `${ctx.hogar.id}/comprobantes/${id}.${extension}`;
-  const { error } = await ctx.supabase.storage.from("soportes").upload(ruta, archivo, { contentType: archivo.type, upsert: true });
-  return error ? null : ruta;
-}
-
 type Resultado = { id: string; resumen: string; registrado?: number };
 
 /**
@@ -112,11 +104,11 @@ async function unirSiExiste(ctx: Ctx, d: Extract<Decision, { accion: "registrar"
 }
 
 /** Lee un comprobante (archivo o texto), decide y lo registra, adjunta o deja por revisar. */
-async function procesar(ctx: Ctx, cat: Awaited<ReturnType<typeof catalogos>>, entrada: { archivo?: File; texto?: string }, usos: UsoIa[]): Promise<Resultado> {
+async function procesar(ctx: Ctx, cat: Awaited<ReturnType<typeof catalogos>>, almacen: Almacen | null, entrada: { archivo?: ArchivoSubido; texto?: string }, usos: UsoIa[]): Promise<Resultado> {
   const fecha = hoy();
   const { data: recibo, error } = await ctx.supabase
     .from("receipts")
-    .insert({ household_id: ctx.hogar.id, nombre_archivo: entrada.archivo?.name ?? null, mime: entrada.archivo?.type ?? "text/plain" })
+    .insert({ household_id: ctx.hogar.id, nombre_archivo: entrada.archivo?.nombre ?? null, mime: entrada.archivo?.mime ?? "text/plain" })
     .select("id")
     .single();
   if (error) throw new Error(mensajeError(error));
@@ -124,14 +116,12 @@ async function procesar(ctx: Ctx, cat: Awaited<ReturnType<typeof catalogos>>, en
   const actualizar = (cambios: Database["public"]["Tables"]["receipts"]["Update"]) => ctx.supabase.from("receipts").update(cambios).eq("id", recibo.id);
   try {
     if (!cat.ia) throw new IaNoConfigurada();
-    const [archivoPath, lectura] = await Promise.all([
-      entrada.archivo ? guardarArchivo(ctx, recibo.id, entrada.archivo) : Promise.resolve(null),
-      leerComprobante(
+    // El archivo ya está en el bucket (lo subió el navegador): la IA lo lee por una URL firmada.
+    const archivoPath = entrada.archivo?.ruta ?? null;
+    const lectura = await leerComprobante(
         cat.ia,
         {
-          archivo: entrada.archivo
-            ? ({ mime: entrada.archivo.type, nombre: entrada.archivo.name, base64: Buffer.from(await entrada.archivo.arrayBuffer()).toString("base64") } satisfies Archivo)
-            : undefined,
+          archivo: entrada.archivo && almacen ? await archivoParaIa(almacen, entrada.archivo) : undefined,
           texto: entrada.texto,
         },
         {
@@ -144,8 +134,7 @@ async function procesar(ctx: Ctx, cat: Awaited<ReturnType<typeof catalogos>>, en
           hogar: cat.hogar,
         },
         (uso) => usos.push(uso),
-      ),
-    ]);
+      );
     const cuentaPorDefecto = cat.cuentas.find((c) => c.tipo !== "tarjeta")?.id ?? cat.cuentas[0]?.id ?? null;
     const d = decidir(lectura, { ...cat, hoy: fecha, cuentaPorDefecto });
     const datos = { ...lectura, confianza: lectura.confianza };
@@ -175,10 +164,22 @@ async function procesar(ctx: Ctx, cat: Awaited<ReturnType<typeof catalogos>>, en
     const texto = e instanceof Error ? e.message : "No pude leer el comprobante.";
     await Promise.all([
       actualizar({ estado: "error", pregunta: texto }),
-      registrarError(ctx, "ia", texto, { recibo: recibo.id, mime: entrada.archivo?.type ?? "text/plain", proveedor: cat.ia?.proveedor ?? null, modelo: cat.ia?.modelo ?? null }),
+      registrarError(ctx, "ia", texto, { recibo: recibo.id, mime: entrada.archivo?.mime ?? "text/plain", proveedor: cat.ia?.proveedor ?? null, modelo: cat.ia?.modelo ?? null }),
     ]);
     if (e instanceof IaNoConfigurada) throw e;
     return { id: recibo.id, resumen: texto };
+  }
+}
+
+/** Rutas de comprobantes que el navegador subió directo al bucket (decisión 51), en el campo `rutas` (JSON). */
+function rutasDe(datos: FormData, hogar: string): string[] | null {
+  try {
+    const lista = JSON.parse(String(datos.get("rutas") ?? "[]")) as unknown;
+    if (!Array.isArray(lista)) return null;
+    const patron = new RegExp(`^${hogar}/comprobantes/[0-9a-f-]{36}\\.(jpg|png|webp|gif|pdf)$`);
+    return lista.every((r) => typeof r === "string" && patron.test(r)) ? (lista as string[]) : null;
+  } catch {
+    return null;
   }
 }
 
@@ -187,13 +188,22 @@ export async function enviarAlAsistente(_: Estado, datos: FormData): Promise<Est
   const ctx = await obtenerContexto();
   if (!ctx.puedeEditar) return { error: SOLO_LECTURA };
   const texto = String(datos.get("texto") ?? "").trim().slice(0, 1000);
-  const archivos = datos.getAll("archivos").filter((a): a is File => a instanceof File && a.size > 0);
-  if (!texto && !archivos.length) return { error: "Escribe un mensaje o adjunta un comprobante." };
-  if (archivos.length > MAX_ARCHIVOS) return { error: `Máximo ${MAX_ARCHIVOS} archivos por mensaje.` };
+  const rutas = rutasDe(datos, ctx.hogar.id);
+  if (!rutas) return { error: "No reconocí los archivos adjuntos. Vuelve a adjuntarlos." };
+  if (!texto && !rutas.length) return { error: "Escribe un mensaje o adjunta un comprobante." };
+  if (rutas.length > MAX_ARCHIVOS) return { error: `Máximo ${MAX_ARCHIVOS} archivos por mensaje.` };
   // Ajustes de la plataforma → «Tamaño máximo de un comprobante».
   const { comprobante_mb } = await limitesApp();
-  const malo = archivos.find((a) => !MIMES.includes(a.type) || a.size > comprobante_mb * 1024 * 1024);
-  if (malo) return { error: `${malo.name}: solo fotos (JPG, PNG, WebP) o PDF de hasta ${comprobante_mb} MB.` };
+  let almacen: Almacen | null = null;
+  let archivos: ArchivoSubido[] = [];
+  if (rutas.length) {
+    try {
+      almacen = await obtenerAlmacen();
+      archivos = await confirmarSubidas(ctx.supabase, almacen, rutas, "comprobante", comprobante_mb * 1024 * 1024);
+    } catch (e) {
+      return { error: e instanceof Error ? e.message : "No pude recibir los archivos." };
+    }
+  }
   // El cupo de IA se reserva en paralelo con los catálogos: sus ~10 ms quedan escondidos.
   const [cat, cupo] = await Promise.all([
     catalogos(ctx),
@@ -211,7 +221,7 @@ export async function enviarAlAsistente(_: Estado, datos: FormData): Promise<Est
   const inicio = Date.now();
   try {
     const entradas = archivos.length ? archivos.map((archivo) => ({ archivo, texto: texto || undefined })) : [{ texto }];
-    const resultados = await Promise.all(entradas.map((e) => procesar(ctx, cat, e, usos)));
+    const resultados = await Promise.all(entradas.map((e) => procesar(ctx, cat, almacen, e, usos)));
     await registrarUsos(ctx, usos, Date.now() - inicio);
     const ids = resultados.map((r) => r.id);
     if (mensaje) await ctx.supabase.from("assistant_messages").update({ receipt_ids: ids }).eq("id", mensaje.id);

@@ -3,6 +3,7 @@
 import { useActionState, useRef, useState } from "react";
 import { Aviso, cx } from "@/components/ui";
 import { enviarAlAsistente } from "./acciones";
+import { subirArchivo } from "@/lib/almacenamiento/subir";
 
 /** Reduce fotos grandes a 1600 px en JPEG antes de subirlas: menos espera y menos datos móviles. */
 export async function comprimir(archivo: File): Promise<File> {
@@ -21,6 +22,22 @@ export async function comprimir(archivo: File): Promise<File> {
   }
 }
 
+/**
+ * Comprime y sube los comprobantes DIRECTO al bucket (en paralelo) y deja sus rutas en `rutas`: al servidor de la app
+ * solo llega el texto y las rutas (decisión 51). Devuelve un error para mostrar, o null.
+ */
+export async function adjuntarComprobantes(archivos: File[], datos: FormData): Promise<string | null> {
+  datos.delete("archivos");
+  try {
+    const listos = await Promise.all(archivos.map(comprimir));
+    const rutas = await Promise.all(listos.map((a) => subirArchivo(a, "comprobante")));
+    datos.set("rutas", JSON.stringify(rutas));
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : "No pude subir los archivos.";
+  }
+}
+
 const etiqueta = (f: File) => (f.type === "application/pdf" ? "PDF" : (f.type.split("/")[1] ?? "IMG").toUpperCase().replace("JPEG", "JPG"));
 
 export function Compositor({ habilitado }: { habilitado: boolean }) {
@@ -31,14 +48,8 @@ export function Compositor({ habilitado }: { habilitado: boolean }) {
   const camara = useRef<HTMLInputElement>(null);
 
   const [estado, accion, enviando] = useActionState(async (previo: Awaited<ReturnType<typeof enviarAlAsistente>>, datos: FormData) => {
-    datos.delete("archivos");
-    const listos = await Promise.all(archivos.map(comprimir));
-    // El servidor acepta 30 MB por envío (next.config.ts); más allá la acción ni siquiera llega a ejecutarse.
-    const grande = listos.find((a) => a.size > 25 * 1024 * 1024);
-    if (grande) return { error: `${grande.name} pesa más de 25 MB. Para extractos largos usa Importar extracto.` };
-    if (listos.reduce((s, a) => s + a.size, 0) > 25 * 1024 * 1024)
-      return { error: "Los archivos suman más de 25 MB. Envíalos en dos mensajes." };
-    for (const a of listos) datos.append("archivos", a);
+    const fallo = await adjuntarComprobantes(archivos, datos);
+    if (fallo) return { error: fallo };
     const r = await enviarAlAsistente(previo, datos);
     if (!r?.error) {
       setArchivos([]);

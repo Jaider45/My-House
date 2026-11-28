@@ -45,6 +45,19 @@ export function muestras(sitio: string): Record<string, { nombre: string; conten
       nombre: "Nuevo inicio de sesión",
       contenido: c.correoSeguridad({ nombre: "Andrés", dispositivo: "Chrome en Android", lugar: "Medellín, Colombia", fecha: "6 nov 2026, 7:31 a. m.", urlProteger: `${sitio}/recuperar`, urlSitio: `${sitio}/` }),
     },
+    "codigo-2fa": { nombre: "Código para recuperar la cuenta (2FA)", contenido: c.correoCodigoRecuperar2fa({ nombre: "Andrés", codigo: "482913", minutos: 30 }) },
+    "recuperacion-2fa": {
+      nombre: "Recuperación de la 2FA en curso",
+      contenido: c.correoRecuperacion2faEnCurso({ nombre: "Andrés", listo: "28 nov 2026, 9:15 a. m.", urlCancelar: `${sitio}/recuperar/cancelar-2fa?t=demo` }),
+    },
+    "2fa-quitada": {
+      nombre: "Verificación en dos pasos quitada",
+      contenido: c.correo2faQuitada({ nombre: "Andrés", como: "correo", urlSeguridad: `${sitio}/ajustes/seguridad`, urlRecuperar: `${sitio}/recuperar` }),
+    },
+    "recuperacion-2fa-cancelada": {
+      nombre: "Recuperación de la 2FA cancelada",
+      contenido: c.correoRecuperacion2faCancelada({ nombre: "Andrés", urlRecuperar: `${sitio}/recuperar` }),
+    },
     recordatorio: {
       nombre: "Recordatorio de pago",
       contenido: c.correoRecordatorio({ nombre: "Andrés", hogar: "Hogar Martínez Rojas", pago: "Tarjeta Visa", monto: "$ 520.000", fecha: "Viernes 20 de noviembre", cuando: "El viernes 20 de noviembre", detalle: "Se repite cada mes", urlVer: `${sitio}/recordatorios`, sitio }),

@@ -25,7 +25,7 @@ const GRUPOS: Grupo[] = [
   {
     enlaces: [
       { href: "/", texto: "Inicio", icono: "resumen" },
-      { href: "/movimientos", texto: "Movimientos", icono: "egresos", tambien: ["/importar"], insignia: "revisar" },
+      { href: "/movimientos", texto: "Movimientos", icono: "egresos", tambien: ["/importar", "/gastos"], insignia: "revisar" },
       { href: "/comprobantes", texto: "Asistente", icono: "documentos" },
     ],
   },
@@ -56,7 +56,7 @@ const ABAJO: Enlace[] = [
 
 const INFERIOR: Enlace[] = [
   { href: "/", texto: "Inicio", icono: "resumen" },
-  { href: "/movimientos", texto: "Movimientos", icono: "egresos", tambien: ["/importar"] },
+  { href: "/movimientos", texto: "Movimientos", icono: "egresos", tambien: ["/importar", "/gastos"] },
   { href: "/presupuesto", texto: "Presupuesto", icono: "casa" },
   { href: "/recurrentes", texto: "Pagos fijos", icono: "calendario" },
 ];

@@ -21,6 +21,7 @@ export const AUTOMATICOS: Automatico[] = [
   { clave: "cobros", nombre: "Cobros del plan", cuando: "Renovación, mora, paso a Gratis y fin de la prueba", etiquetas: ["cobro-renovacion", "cobro-mora", "cobro-gratis", "cobro-cancelada", "cobro-prueba"], muestra: "renovacion", envia: "app", apagable: false },
   { clave: "pago", nombre: "Pago recibido", cuando: "Al aprobarse un pago", etiquetas: ["pago-recibido"], muestra: "pago-recibido", envia: "app", apagable: false },
   { clave: "seguridad", nombre: "Nuevo inicio de sesión", cuando: "Al entrar desde un navegador nuevo", etiquetas: ["seguridad"], muestra: "seguridad", envia: "app", apagable: false },
+  { clave: "dos-pasos", nombre: "Recuperar la cuenta sin autenticador", cuando: "Código, espera de 24 h, 2FA quitada o cancelada", etiquetas: ["dos-pasos"], muestra: "recuperacion-2fa", envia: "app", apagable: false },
   { clave: "legal", nombre: "Nueva versión de una política", cuando: "10 días antes de que rija (Legal)", etiquetas: ["aviso-legal"], muestra: "campana", envia: "app", apagable: false },
 ];
 

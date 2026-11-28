@@ -1,6 +1,10 @@
 import type * as z from "zod/v4";
 
-export type Archivo = { mime: string; base64: string; nombre: string };
+/**
+ * Archivo para la IA: `url` firmada (producción: el proveedor la descarga y el servidor no toca los bytes) o `base64`
+ * (desarrollo, cuando la IA no alcanza el bucket local). Decisión 51.
+ */
+export type Archivo = { mime: string; nombre?: string } & ({ url: string; base64?: undefined } | { base64: string; url?: undefined });
 
 /** Lo que cada proveedor sabe hacer: un mensaje (archivo opcional + texto) → JSON validado con Zod. */
 export type PeticionEstructurada<T extends z.ZodType> = {

@@ -1,6 +1,8 @@
 import "server-only";
 import { leerIntegracion, probar, type Valores } from "@/lib/integraciones/servidor";
 import { crearClienteServicio, hayServicio } from "@/lib/supabase/servicio";
+import { clienteS3 } from "@/lib/almacenamiento/s3";
+import { configR2 } from "@/lib/almacenamiento/config";
 
 /*
  * Chequeos de salud para la página de estado (Better Stack). Un monitor por componente consulta
@@ -42,7 +44,7 @@ export function resendResponde(status: number, cuerpo: { name?: string }): boole
   return status < 300 || (status === 401 && cuerpo.name === "restricted_api_key");
 }
 
-async function integracion(p: "resend" | "wompi" | "anthropic" | "openai"): Promise<Valores | null> {
+async function integracion(p: "resend" | "wompi" | "anthropic" | "openai" | "r2"): Promise<Valores | null> {
   return (await leerIntegracion(p))?.valores ?? null;
 }
 
@@ -64,7 +66,14 @@ const CHEQUEOS: Record<Componente, () => Promise<Chequeo>> = {
     return r.ok ? { ok: true } : { ok: false, motivo: `Auth respondió ${r.status}` };
   },
 
+  // El bucket en uso: R2 si está conectado (lista una clave), si no Supabase Storage.
   archivos: async () => {
+    const r2 = await integracion("r2");
+    const config = r2 ? configR2(r2) : null;
+    if (config) {
+      const prueba = await clienteS3(config).probar();
+      return prueba.ok ? { ok: true } : { ok: false, motivo: `R2: ${prueba.detalle}` };
+    }
     if (!hayServicio()) return { ok: false, motivo: "sin llave service_role" };
     const { error } = await crearClienteServicio().storage.getBucket("soportes");
     return error ? { ok: false, motivo: error.message } : { ok: true };

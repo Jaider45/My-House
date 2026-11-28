@@ -7,13 +7,15 @@ import { formatearCOP } from "@/lib/dinero";
 import { formatearFecha } from "@/lib/fechas";
 import { opcionesCategoria, type Categoria } from "@/lib/categorias";
 import { detectarEncabezado, formatoPara, leerFilas, sugerirMapeo, type Clasificacion, type FormatoExtracto, type Mapeo } from "@/lib/importacion";
-import { claveAgrupar, ETIQUETA_FUENTE, type Fuente, type Sugerencia } from "@/lib/categorizacion";
+import { claveAgrupar, ETIQUETA_FUENTE, opcionesConNueva, type Fuente, type Sugerencia } from "@/lib/categorizacion";
 import { analizarImportacion, categorizarConIa, importarMovimientos, leerExtractoPdf } from "./acciones";
+import { subirArchivo } from "@/lib/almacenamiento/subir";
 
 type Cuenta = { id: string; nombre: string; mapeo_csv: Mapeo | null };
 type Archivo = { nombre: string; columnas: string[]; filas: Record<string, string>[] };
 /** `fuente`: de dónde salió la categoría (null = la eligió la persona o no hay). `tocada`: la cambió la persona. */
-type Revision = { estado: Clasificacion; incluir: boolean; category_id: string | null; fuente: Fuente | null; confianza?: number; tocada: boolean };
+/** `sugerencia`: la última propuesta (para la categoría nueva y la etiqueta DIAN de la IA). */
+type Revision = { estado: Clasificacion; incluir: boolean; category_id: string | null; fuente: Fuente | null; confianza?: number; tocada: boolean; sugerencia?: Sugerencia | null };
 
 const ETIQUETA: Record<Clasificacion, { texto: string; clase: string }> = {
   nuevo: { texto: "Nuevo", clase: "bg-ok-fondo text-ok-tinta" },
@@ -71,7 +73,8 @@ export function Importador({
   iaDisponible?: boolean;
 }) {
   const [cuentaId, setCuentaId] = useState(cuentas[0]?.id ?? "");
-  const [texto, setTexto] = useState<{ nombre: string; contenido: string }>();
+  /** `ruta`: el PDF del extracto, ya en el bucket (queda como soporte de la importación). */
+  const [texto, setTexto] = useState<{ nombre: string; contenido: string; ruta?: string }>();
   const [saltar, setSaltar] = useState(0);
   const [mapeo, setMapeo] = useState<Mapeo>();
   const [revision, setRevision] = useState<Revision[]>();
@@ -96,16 +99,23 @@ export function Importador({
     return formatoPara(columnas, formatos)?.mapeo ?? sugerirMapeo(columnas);
   }
 
-  /** PDF: el servidor extrae las filas y se arma un CSV equivalente (Fecha, Descripción, Valor con signo). */
+  /**
+   * PDF: el navegador lo sube directo al bucket (decisión 51), la IA lo lee por una URL firmada y se arma un CSV
+   * equivalente (Fecha, Descripción, Valor con signo).
+   */
   function leerPdf(file: File) {
     iniciar(async () => {
-      const datos = new FormData();
-      datos.append("archivo", file);
-      const [r, papa] = await Promise.all([leerExtractoPdf(datos), cargarPapa().catch(() => undefined)]);
+      let ruta: string;
+      try {
+        ruta = await subirArchivo(file, "extracto");
+      } catch (e) {
+        return setMensaje({ tipo: "error", texto: e instanceof Error ? e.message : "No pude subir el PDF." });
+      }
+      const [r, papa] = await Promise.all([leerExtractoPdf(ruta), cargarPapa().catch(() => undefined)]);
       if (r.error || !r.filas) return setMensaje({ tipo: "error", texto: r.error ?? "No pude leer el PDF." });
       if (!papa) return setMensaje({ tipo: "error", texto: "No pude abrir el lector de extractos. Revisa tu conexión e intenta de nuevo." });
       const contenido = papa.unparse({ fields: ["Fecha", "Descripción", "Valor"], data: r.filas.map((f) => [f.fecha, f.descripcion, String(f.valor)]) });
-      setTexto({ nombre: file.name, contenido });
+      setTexto({ nombre: file.name, contenido, ruta });
       setSaltar(0);
       setMapeo({ ...sugerirMapeo(["Fecha", "Descripción", "Valor"]), gastosNegativos: true });
       setMensaje({ tipo: "ok", texto: `Leí ${r.filas.length} movimientos${r.banco ? ` del extracto de ${r.banco.replace(/\.+$/, "")}` : ""}. Revísalos y analiza los duplicados.` });
@@ -143,7 +153,7 @@ export function Importador({
       if (r.error || !r.estados) return setMensaje({ tipo: "error", texto: r.error ?? "No se pudo analizar." });
       const nueva = r.estados.map((estado, i) => {
         const s = r.sugerencias?.[i];
-        return { estado, incluir: estado === "nuevo", category_id: s?.category_id ?? null, fuente: s?.fuente ?? null, confianza: s?.confianza, tocada: false };
+        return { estado, incluir: estado === "nuevo", category_id: s?.category_id ?? null, fuente: s?.fuente ?? null, confianza: s?.confianza, tocada: false, sugerencia: s };
       });
       setRevision(nueva);
       if (iaDisponible) categorizarConModelo(nueva);
@@ -169,7 +179,7 @@ export function Importador({
       setRevision((rs) =>
         rs?.map((x, i) => {
           const s = porFila.get(i);
-          return s && !x.category_id && !x.tocada ? { ...x, category_id: s.category_id, fuente: s.fuente, confianza: s.confianza } : x;
+          return s && !x.category_id && !x.tocada ? { ...x, category_id: s.category_id, fuente: s.fuente, confianza: s.confianza, sugerencia: s } : x;
         }),
       );
       const n = porFila.size;
@@ -205,9 +215,15 @@ export function Importador({
         cuentaId,
         archivo: archivo.nombre,
         mapeo,
-        filas: lectura.validas.map((f, i) => ({ ...f, incluir: revision[i].incluir, category_id: revision[i].category_id })),
+        filas: lectura.validas.map((f, i) => {
+          const r = revision[i];
+          // La etiqueta DIAN de la IA solo vale con la categoría que ella propuso.
+          const etiqueta = r.sugerencia && r.category_id === r.sugerencia.category_id ? (r.sugerencia.etiqueta ?? null) : null;
+          return { ...f, incluir: r.incluir, category_id: r.category_id, etiqueta };
+        }),
         banco: formatoPara(archivo.columnas, formatos)?.banco ?? null,
         invalidas: lectura.errores.length,
+        extracto: texto?.ruta ?? null,
         aprender,
       });
       if (r.error) return setMensaje({ tipo: "error", texto: r.error });
@@ -372,6 +388,7 @@ export function Importador({
                     <span className={`rounded-full px-2 py-0.5 text-[11px] ${ETIQUETA[r.estado].clase}`}>{ETIQUETA[r.estado].texto}</span>
                     {r.estado !== "duplicado" && r.fuente && r.category_id && (
                       <span className="rounded-full bg-pista px-2 py-0.5 text-[11px] text-cuerpo" title="De dónde salió la categoría">
+                        {r.category_id.startsWith("nueva:") ? "Nueva · " : ""}
                         {ETIQUETA_FUENTE[r.fuente]}
                         {r.confianza != null && ` ${r.confianza} %`}
                       </span>
@@ -384,7 +401,7 @@ export function Importador({
                         aria-label="Categoría"
                       >
                         <option value="">Sin categoría</option>
-                        {opcionesCategoria(categorias, f.tipo).map((c) => (
+                        {opcionesConNueva(opcionesCategoria(categorias, f.tipo), r.sugerencia, r.category_id).map((c) => (
                           <option key={c.id} value={c.id}>
                             {c.etiqueta}
                           </option>

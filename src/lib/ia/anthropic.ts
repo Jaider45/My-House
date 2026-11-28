@@ -17,8 +17,8 @@ const anthropic = (llave?: string) => {
 
 const bloqueArchivo = (a: Archivo): Anthropic.Beta.BetaContentBlockParam =>
   a.mime === "application/pdf"
-    ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: a.base64 } }
-    : { type: "image", source: { type: "base64", media_type: a.mime as "image/jpeg" | "image/png" | "image/webp" | "image/gif", data: a.base64 } };
+    ? { type: "document", source: a.url ? { type: "url", url: a.url } : { type: "base64", media_type: "application/pdf", data: a.base64! } }
+    : { type: "image", source: a.url ? { type: "url", url: a.url } : { type: "base64", media_type: a.mime as "image/jpeg" | "image/png" | "image/webp" | "image/gif", data: a.base64! } };
 
 /** El nivel de esfuerzo solo se envía a los modelos que lo aceptan (Opus y Sonnet). */
 const aceptaEsfuerzo = (modelo: string) => /opus|sonnet/i.test(modelo);

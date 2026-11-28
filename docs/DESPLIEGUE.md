@@ -202,6 +202,24 @@ página de estado por API/MCP: se crea en el panel y luego se configura.
    cobros, y escribe en producción cada pocos minutos.
 Con más de 2 funciones nuevas hay que borrar el monitor de `/ingresar` o subir de plan.
 
+### 2.3 Archivos en Cloudflare R2
+
+Los comprobantes, extractos y soportes van a un bucket de Cloudflare R2 (sin R2 conectado se usa Supabase Storage,
+con 1 GB en el plan gratuito). El navegador sube directo al bucket con URLs firmadas: el servidor no carga archivos.
+
+1. En <https://dash.cloudflare.com> → **R2 Object Storage** → **Create bucket** (por ejemplo `my-house-soportes`),
+   ubicación automática o *North America East* (cerca de Vercel `iad1`). **Sin** acceso público ni dominio público.
+2. **R2 → Manage API tokens → Create API token**: permiso **Admin Read & Write**, limitado a ese bucket. Copia el
+   *Access Key ID* y el *Secret Access Key* (solo se ven una vez) y el *Account ID*.
+3. Consola → **Integraciones → Archivos · Cloudflare R2**: pega los datos y conecta. Se prueba el bucket y se le pone
+   el CORS (PUT/GET/HEAD desde `NEXT_PUBLIC_SITE_URL`). Si el token no tiene permiso de admin, ponlo a mano en el bucket
+   → *Settings → CORS policy*. Desde ese momento las subidas nuevas van a R2.
+4. Pasa lo que ya estaba en Supabase (con las variables `R2_*` en `.env.produccion.local` o el entorno):
+   `node scripts/migrar-soportes-r2.mjs` y, cuando revises que los soportes se ven en Renta DIAN, otra vez con
+   `--borrar`. Es idempotente.
+
+Costo de R2: 10 GB y las descargas gratis; luego unos US$0,015 por GB al mes.
+
 ## 3. Primer uso
 
 **Consola del equipo (`/consola`).** Para entrar tú primero, crea tu cuenta en `/registro` y dale el rol de superadmin

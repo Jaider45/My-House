@@ -45,7 +45,12 @@ export const CategorizacionMovimientos = z.object({
       z.object({
         indice: z.number().int().describe("El número del movimiento en la lista"),
         categoria: z.string().nullable().describe("Exactamente una de las categorías dadas para su tipo, o null si ninguna encaja o no sabes qué es"),
-        confianza: z.number().int().describe("0 a 100: qué tan seguro estás de la categoría"),
+        nueva_categoria: z
+          .string()
+          .nullable()
+          .describe("Solo si categoria es null porque ninguna encaja pero sí sabes qué es: «Categoría › Subcategoría» a crear (reusa una categoría principal existente si sirve). Si no, null"),
+        etiqueta_dian: z.string().nullable().describe("Código de una etiqueta DIAN dada que aplique con claridad a este movimiento, o null"),
+        confianza: z.number().int().describe("0 a 100: qué tan seguro estás de la categoría (o de la nueva)"),
       }),
     )
     .describe("Un elemento por cada movimiento de la lista"),
@@ -57,6 +62,8 @@ export type ContextoCategorizacion = {
   ingreso: string[];
   /** Lo que la familia ya enseñó («netflix → Entretenimiento»): sirve de ejemplo. */
   ejemplos: string[];
+  /** Etiquetas DIAN del país («gmf: GMF (4×1000)»). Vacío = no se etiqueta. */
+  etiquetasDian?: string[];
   hogar?: string;
 };
 
@@ -65,7 +72,9 @@ export const sistemaCategorizacion = (c: ContextoCategorizacion) =>
 Las descripciones vienen como las escribe el banco: abreviadas, en mayúsculas, con prefijos como «COMPRA EN», «PAGO PSE», «TRANSF» o códigos. Reconoce el comercio detrás (EPM = servicios públicos, D1/Ara/Éxito/Olímpica = mercado, Terpel/Primax = gasolina, Uber/Didi = transporte, Netflix/Spotify = suscripciones…).
 Categorías de gasto: ${c.gasto.join(", ")}.
 Categorías de ingreso: ${c.ingreso.join(", ")}.
-Usa solo una categoría del tipo del movimiento, escrita exactamente como aparece. Si no reconoces el comercio, responde null con confianza baja: es mejor dejarlo sin categoría que adivinar.${c.ejemplos.length ? `
+Usa solo una categoría del tipo del movimiento, escrita exactamente como aparece. Si no reconoces el comercio, responde null con confianza baja: es mejor dejarlo sin categoría que adivinar.
+Si sabes qué es pero ninguna categoría encaja (por ejemplo una veterinaria y el hogar no tiene «Mascotas»), deja categoria en null y propón en nueva_categoria «Categoría › Subcategoría», corta y en español, reusando una categoría principal existente cuando sirva. No propongas una nueva si una existente sirve.${c.etiquetasDian?.length ? `
+Etiquetas DIAN (código: nombre): ${c.etiquetasDian.join("; ")}. Pon etiqueta_dian solo cuando el movimiento claramente corresponde (GMF o 4×1000 → gmf, medicina prepagada, intereses de crédito de vivienda, aportes voluntarios a pensión o AFC, salario → rentas_trabajo, honorarios, dividendos). Si dudas, null.` : ""}${c.ejemplos.length ? `
 Así ha categorizado la familia (patrón → categoría), síguelo:
 ${c.ejemplos.join("\n")}` : ""}${c.hogar ? `\n${c.hogar}` : ""}`;
 

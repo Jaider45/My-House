@@ -23,13 +23,14 @@ export default async function PorRevisar() {
   const ctx = await obtenerContexto(); // antes de hoy(): marca el render como dinámico
   const fecha = hoy();
   const mes = mesDe(fecha);
-  const [{ data: pendientes }, { count: registrados }, { data: categorias }, { data: cuentas }, { count: sinCategoria }, ia] = await Promise.all([
+  const [{ data: pendientes }, { count: registrados }, { data: categorias }, { data: cuentas }, { count: sinCategoria }, ia, { data: dian }] = await Promise.all([
     ctx.supabase.from("receipts").select("id, nombre_archivo, pregunta, created_at, datos").eq("estado", "por_revisar").order("created_at", { ascending: false }).limit(50),
     ctx.supabase.from("receipts").select("id", { count: "exact", head: true }).eq("estado", "registrado").gte("created_at", `${mes}-01`),
     ctx.supabase.from("categories").select("id, nombre, padre_id, clase, tipo, es_esencial, excluir_de_costo_vida, archivada"),
     ctx.supabase.from("accounts").select("id, nombre").eq("archivada", false).order("created_at"),
     ctx.supabase.from("transactions").select("id", { count: "exact", head: true }).is("category_id", null).in("tipo", ["gasto", "ingreso"]).not("comercio", "is", null),
     ctx.puedeEditar ? iaDelHogar(ctx) : null,
+    ctx.supabase.from("tax_tags").select("codigo, nombre").eq("pais", ctx.hogar.pais),
   ]);
   const cats = (categorias ?? []) as Categoria[];
   const opcionesCats = [...opcionesCategoria(cats, "gasto"), ...opcionesCategoria(cats, "ingreso")];
@@ -45,7 +46,7 @@ export default async function PorRevisar() {
       </Titulo>
       <PestanasMovimientos activa="/movimientos/revisar" />
       <div className="flex flex-col gap-4">
-        {ctx.puedeEditar && <Categorizador sinCategoria={sinCategoria ?? 0} categorias={cats} iaDisponible={!!ia} />}
+        {ctx.puedeEditar && <Categorizador sinCategoria={sinCategoria ?? 0} categorias={cats} iaDisponible={!!ia} etiquetasDian={Object.fromEntries((dian ?? []).map((e) => [e.codigo, e.nombre]))} />}
         {lista.length === 0 ? (
           <Vacio icono="documentos" titulo="Nada por revisar" acciones={<EnlaceBoton href="/comprobantes">Subir un comprobante</EnlaceBoton>}>
             Cuando el asistente no esté seguro de algo de un comprobante (la fecha, la categoría), te lo preguntará aquí.

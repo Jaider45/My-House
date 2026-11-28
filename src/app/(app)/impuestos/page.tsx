@@ -3,6 +3,7 @@ import { AccionPrincipal, Aviso, Chip, Tarjeta, TarjetaAcademia, Titulo, Vacio, 
 import { BotonGuia } from "@/components/guia/boton-guia";
 import { Icono } from "@/components/marca";
 import { obtenerContexto } from "@/lib/sesion";
+import { obtenerAlmacen } from "@/lib/almacenamiento";
 import { BotonEnviar } from "@/components/ui/boton-enviar";
 import { FormularioAccion } from "@/components/ui/formulario-accion";
 import { formatearCOP } from "@/lib/dinero";
@@ -62,8 +63,12 @@ async function Contenido({ searchParams }: { searchParams: Promise<Params> }) {
   const soportes = (etiquetados ?? [])
     .flatMap((t) => (t.attachments ?? []).map((a) => ({ id: a.id, ruta: a.archivo_path, tipo: a.tipo, fecha: t.fecha, concepto: t.comercio ?? t.tax_tags?.nombre ?? "Soporte", etiqueta: t.tax_tags?.nombre ?? null })))
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
-  const { data: firmados } = soportes.length ? await ctx.supabase.storage.from("soportes").createSignedUrls(soportes.slice(0, 12).map((x) => x.ruta), 3600) : { data: [] };
-  const enlaceSoporte = new Map((firmados ?? []).map((f) => [f.path, f.signedUrl]));
+  // Las rutas salen de `attachments` leído con RLS: solo se firman soportes que esta persona puede ver.
+  const enlaceSoporte = soportes.length
+    ? await obtenerAlmacen()
+        .then((a) => a.urlsLectura(soportes.slice(0, 12).map((x) => x.ruta), 3600))
+        .catch(() => new Map<string, string>())
+    : new Map<string, string>();
   const conSoporte = [...porEtiqueta.values()].filter((e) => e.conSoporte >= e.cantidad).length;
 
   const personas = semaforo.ok ? semaforo.personas : [];

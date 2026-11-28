@@ -2,6 +2,8 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { crearClienteServicio, hayServicio } from "@/lib/supabase/servicio";
 import type { Proveedor } from "./catalogo";
+import { clienteS3 } from "@/lib/almacenamiento/s3";
+import { configR2 } from "@/lib/almacenamiento/config";
 
 /*
  * Configuración efectiva de cada integración: la conectada en la consola (secretos descifrados de Vault con
@@ -19,6 +21,7 @@ const ENTORNO: Record<Proveedor, Record<string, string>> = {
   anthropic: { api_key: "ANTHROPIC_API_KEY", modelo: "ANTHROPIC_MODEL" },
   openai: { api_key: "OPENAI_API_KEY", modelo: "OPENAI_MODEL" },
   n8n: { url: "N8N_URL", api_key: "N8N_API_KEY" },
+  r2: { cuenta_id: "R2_ACCOUNT_ID", bucket: "R2_BUCKET", access_key_id: "R2_ACCESS_KEY_ID", secret_access_key: "R2_SECRET_ACCESS_KEY", endpoint: "R2_ENDPOINT", region: "R2_REGION" },
 };
 
 /** Campos sin los que la integración no sirve. */
@@ -29,6 +32,7 @@ const REQUERIDOS: Record<Proveedor, string[]> = {
   anthropic: ["api_key"],
   openai: ["api_key"],
   n8n: ["url", "api_key"],
+  r2: ["bucket", "access_key_id", "secret_access_key"],
 };
 
 export function desdeEntorno(p: Proveedor, env: Record<string, string | undefined> = process.env): Valores | null {
@@ -131,6 +135,19 @@ export async function probar(p: Proveedor, v: Valores): Promise<Resultado> {
         if (!r.ok) return { ok: false, detalle: `n8n respondió ${r.status}.` };
         const flujos = ((await json(r)).data as unknown[]) ?? [];
         return { ok: true, detalle: `Conectado · ${flujos.length} ${flujos.length === 1 ? "flujo" : "flujos"}` };
+      }
+      case "r2": {
+        const config = configR2(v);
+        if (!config) return { ok: false, detalle: "Falta el ID de la cuenta de Cloudflare (o el endpoint)." };
+        const s3 = clienteS3(config);
+        const prueba = await s3.probar();
+        if (!prueba.ok) return prueba;
+        // CORS: la app sube desde el navegador. Orígenes: el sitio y, fuera de producción, el de desarrollo.
+        const origenes = [process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, ""), process.env.NODE_ENV === "production" ? null : "http://localhost:3000"].filter((o): o is string => Boolean(o));
+        const cors = await s3.ponerCors(origenes);
+        return cors
+          ? { ok: true, detalle: `${prueba.detalle} CORS listo para ${origenes.join(" y ")}.` }
+          : { ok: true, detalle: `${prueba.detalle} No pude poner el CORS (el token necesita «Admin Read & Write»): ponlo a mano en el bucket con PUT y GET desde ${origenes.join(", ")}.` };
       }
       case "openai": {
         const base = (process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1").replace(/\/$/, "");

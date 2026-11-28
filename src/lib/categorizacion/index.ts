@@ -13,7 +13,14 @@ import { patronDe, reglaPara, type ReglaComercio } from "@/lib/comprobantes";
  */
 
 export type Fuente = "regla" | "historial" | "global" | "ia";
-export type Sugerencia = { category_id: string; fuente: Fuente; confianza?: number };
+/** Categoría que aún no existe y la IA propone crear (decisión 53). */
+export type Nueva = { clase: TipoMov; padre: string; nombre: string | null };
+/**
+ * `category_id`: la id de una categoría del hogar o, si `nueva`, el valor `nueva:<clase>|<padre>|<hija>` (ver
+ * `codificarNueva`): así viaja por los mismos selectores y el servidor la crea al aplicar.
+ * `etiqueta`: código de la etiqueta DIAN que la IA reconoció para ese movimiento (si no, la de la categoría).
+ */
+export type Sugerencia = { category_id: string; fuente: Fuente; confianza?: number; nueva?: Nueva; etiqueta?: string | null };
 export type TipoMov = "gasto" | "ingreso";
 export type Pendiente = { descripcion: string; tipo: TipoMov };
 
@@ -126,4 +133,49 @@ export function categoriaPorNombre(nombre: string | null, opciones: { id: string
   if (!nombre) return null;
   const k = normalizarDescripcion(nombre);
   return (opciones.find((o) => normalizarDescripcion(o.etiqueta) === k) ?? opciones.find((o) => normalizarDescripcion(o.nombre) === k))?.id ?? null;
+}
+
+// ───────────────────────────── categorías nuevas (decisión 53) ─────────────────────────────
+
+const PREFIJO_NUEVA = "nueva:";
+const limpiarNombre = (t: string) => t.replace(/[|]/g, "/").replace(/\s+/g, " ").trim().slice(0, 60);
+
+/** Valor que representa una categoría por crear en un selector o en una acción. */
+export function codificarNueva(n: Nueva): string {
+  return `${PREFIJO_NUEVA}${n.clase}|${limpiarNombre(n.padre)}|${n.nombre ? limpiarNombre(n.nombre) : ""}`;
+}
+
+/** Lo contrario de `codificarNueva`; null si el valor es la id de una categoría que ya existe. */
+export function leerNueva(valor: string | null | undefined): Nueva | null {
+  if (!valor?.startsWith(PREFIJO_NUEVA)) return null;
+  const [clase, padre, nombre] = valor.slice(PREFIJO_NUEVA.length).split("|");
+  if ((clase !== "gasto" && clase !== "ingreso") || !padre?.trim()) return null;
+  return { clase, padre: limpiarNombre(padre), nombre: nombre?.trim() ? limpiarNombre(nombre) : null };
+}
+
+/** «Mascotas › Veterinario», para mostrarla en la lista. */
+export const etiquetaNueva = (n: Nueva) => (n.nombre ? `${n.padre} › ${n.nombre}` : n.padre);
+
+/** Lee lo que escribió el modelo («Mascotas › Veterinario», «Mascotas > Veterinario» o solo «Mascotas»). */
+export function nuevaDesdeTexto(texto: string | null | undefined, clase: TipoMov): Nueva | null {
+  const partes = (texto ?? "").split(/\s*(?:›|>|»|\/)\s*/).map((x) => limpiarNombre(x)).filter(Boolean);
+  if (!partes.length) return null;
+  return { clase, padre: partes[0], nombre: partes.length > 1 ? partes.slice(1).join(" ") : null };
+}
+
+/**
+ * Opciones del selector de categoría de una fila: la nueva propuesta arriba (o la que ya quedó elegida, si se copió
+ * desde otra fila del mismo comercio) y luego las del hogar.
+ */
+export function opcionesConNueva(
+  existentes: { id: string; etiqueta: string }[],
+  sugerencia: Sugerencia | null | undefined,
+  actual?: string | null,
+): { id: string; etiqueta: string; nueva: boolean }[] {
+  const lista = existentes.map((o) => ({ ...o, nueva: false }));
+  const nuevas = new Map<string, Nueva>();
+  if (sugerencia?.nueva) nuevas.set(sugerencia.category_id, sugerencia.nueva);
+  const elegida = leerNueva(actual);
+  if (elegida && actual) nuevas.set(actual, elegida);
+  return [...[...nuevas].map(([id, n]) => ({ id, etiqueta: `✚ Nueva: ${etiquetaNueva(n)}`, nueva: true })), ...lista];
 }

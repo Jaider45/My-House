@@ -19,6 +19,8 @@ export type ConfigHogar = {
   correo: { resumen_semanal: boolean; bienvenida_enviada: boolean; novedades: boolean };
   /** TRM para convertir pagos en dólares: la oficial del día (auto) o la que escriba el hogar (manual, en pesos). */
   trm: { auto: boolean; manual: number | null };
+  /** Análisis de gastos: qué es un gasto hormiga (compra de hasta `tope` pesos que se repite `veces` o más al mes). */
+  hormiga: { tope: number; veces: number };
 };
 
 const esquema = z.object({
@@ -36,11 +38,14 @@ const esquema = z.object({
   trm: z
     .object({ auto: z.boolean().catch(true), manual: z.number().positive().max(100_000).nullable().catch(null) })
     .catch({ auto: true, manual: null }),
+  hormiga: z
+    .object({ tope: z.coerce.number().int().min(1000).max(1_000_000).catch(25_000), veces: z.coerce.number().int().min(2).max(31).catch(4) })
+    .catch({ tope: 25_000, veces: 4 }),
 });
 
 export function leerConfigHogar(config: unknown): ConfigHogar {
   const base = typeof config === "object" && config !== null ? config : {};
-  return esquema.parse({ cuota_imprevistos_pct: 10, contexto: "", ia: {}, correo: {}, trm: {}, ...base });
+  return esquema.parse({ cuota_imprevistos_pct: 10, contexto: "", ia: {}, correo: {}, trm: {}, hormiga: {}, ...base });
 }
 
 /** Aplica cambios parciales sin perder lo demás de la configuración (incluidas claves desconocidas). */

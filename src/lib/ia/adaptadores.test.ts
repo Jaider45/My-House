@@ -62,6 +62,8 @@ const lectura = {
 const contexto = { hoy: "2026-11-05", categorias: ["Mercado"], cuentas: ["Bancolombia"], etiquetas: ["Dependientes"], hogar: "Personas del hogar:\n- Sofía: persona a cargo" };
 const foto = { mime: "image/jpeg", base64: "AAAA", nombre: "recibo.jpg" };
 const pdf = { mime: "application/pdf", base64: "JVBERi0=", nombre: "extracto.pdf" };
+const fotoUrl = { mime: "image/jpeg", url: "https://cuenta.r2.cloudflarestorage.com/b/h/comprobantes/x.jpg?X-Amz-Signature=abc", nombre: "recibo.jpg" };
+const pdfUrl = { mime: "application/pdf", url: "https://cuenta.r2.cloudflarestorage.com/b/h/comprobantes/x.pdf?X-Amz-Signature=abc", nombre: "factura.pdf" };
 
 const respuestaOpenAI = (texto: string, extra: Record<string, unknown> = {}) => ({
   id: "resp_1",
@@ -102,6 +104,17 @@ describe("OpenAI", () => {
     const contenido = (peticiones[0].cuerpo.input as { content: { type: string; filename?: string; file_data?: string }[] }[])[0].content;
     expect(contenido[0]).toEqual({ type: "input_file", filename: "extracto.pdf", file_data: "data:application/pdf;base64,JVBERi0=" });
     expect(peticiones[0].cuerpo.max_output_tokens).toBe(32000);
+  });
+
+  it("con una URL firmada del bucket, OpenAI la descarga: el servidor no manda los bytes (decisión 51)", async () => {
+    responder = () => ({ json: respuestaOpenAI(JSON.stringify(lectura)) });
+    const { leerComprobante } = await import(".");
+    await leerComprobante({ proveedor: "openai", modelo: "gpt-4.1" }, { archivo: fotoUrl }, contexto);
+    await leerComprobante({ proveedor: "openai", modelo: "gpt-4.1" }, { archivo: pdfUrl }, contexto);
+    const contenidos = peticiones.map((x) => (x.cuerpo.input as { content: Record<string, unknown>[] }[])[0].content[0]);
+    expect(contenidos[0]).toMatchObject({ type: "input_image", image_url: fotoUrl.url });
+    expect(contenidos[1]).toEqual({ type: "input_file", file_url: pdfUrl.url });
+    expect(JSON.stringify(peticiones.map((x) => x.cuerpo))).not.toContain("base64");
   });
 
   it("explica un modelo inexistente y una respuesta cortada", async () => {
@@ -153,6 +166,16 @@ describe("Anthropic", () => {
     expect((p.cuerpo.output_config as { effort?: string; format: { type: string } }).effort).toBe("low");
     expect((p.cuerpo.output_config as { format: { type: string } }).format.type).toBe("json_schema");
     expect((p.cuerpo.messages as { content: { type: string }[] }[])[0].content[0].type).toBe("document");
+  });
+
+  it("con una URL firmada del bucket, Claude la descarga: el servidor no manda los bytes (decisión 51)", async () => {
+    responder = () => ({ sse: sseAnthropic(JSON.stringify(lectura)) });
+    const { leerComprobante } = await import(".");
+    await leerComprobante({ proveedor: "anthropic", modelo: "claude-opus-5-5" }, { archivo: pdfUrl }, contexto);
+    await leerComprobante({ proveedor: "anthropic", modelo: "claude-opus-5-5" }, { archivo: fotoUrl }, contexto);
+    const bloques = peticiones.map((x) => (x.cuerpo.messages as { content: { type: string; source: unknown }[] }[])[0].content[0]);
+    expect(bloques[0]).toMatchObject({ type: "document", source: { type: "url", url: pdfUrl.url } });
+    expect(bloques[1]).toMatchObject({ type: "image", source: { type: "url", url: fotoUrl.url } });
   });
 
   it("no envía esfuerzo a Haiku y explica la llave inválida", async () => {

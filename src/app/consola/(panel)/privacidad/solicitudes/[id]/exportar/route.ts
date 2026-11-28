@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { mensajeError } from "@/lib/acciones";
 import { obtenerStaff } from "@/lib/consola/sesion";
 import { celdaCsv } from "@/lib/consola/auditoria";
-import { crearClienteServicio, hayServicio } from "@/lib/supabase/servicio";
+import { hayServicio } from "@/lib/supabase/servicio";
+import { obtenerAlmacen } from "@/lib/almacenamiento";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Los enlaces a los soportes valen 7 días: tiempo para que el titular los descargue. */
@@ -34,14 +35,13 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/conso
     });
   }
 
-  // Enlaces firmados a los archivos (Storage no se lee con la sesión del equipo: solo con la llave del servidor).
+  // Enlaces firmados a los archivos (el bucket no se lee con la sesión del equipo: solo con las llaves del servidor).
   if (hayServicio()) {
-    const db = crearClienteServicio();
+    const almacen = await obtenerAlmacen();
     for (const h of datos.hogares) {
       const rutas = h.soportes.map((s) => s.archivo);
       if (!rutas.length) continue;
-      const { data: firmados } = await db.storage.from("soportes").createSignedUrls(rutas, VIGENCIA_ENLACES);
-      const porRuta = new Map((firmados ?? []).map((f) => [f.path, f.signedUrl]));
+      const porRuta = await almacen.urlsLectura(rutas, VIGENCIA_ENLACES);
       for (const s of h.soportes) s.enlace = porRuta.get(s.archivo) ?? null;
     }
   }

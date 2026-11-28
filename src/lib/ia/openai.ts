@@ -16,8 +16,10 @@ type Contenido = OpenAI.Responses.ResponseInputContent;
 
 const bloqueArchivo = (a: Archivo): Contenido =>
   a.mime === "application/pdf"
-    ? { type: "input_file", filename: a.nombre || "documento.pdf", file_data: `data:application/pdf;base64,${a.base64}` }
-    : { type: "input_image", detail: "auto", image_url: `data:${a.mime};base64,${a.base64}` };
+    ? a.url
+      ? { type: "input_file", file_url: a.url }
+      : { type: "input_file", filename: a.nombre || "documento.pdf", file_data: `data:application/pdf;base64,${a.base64}` }
+    : { type: "input_image", detail: "auto", image_url: a.url ?? `data:${a.mime};base64,${a.base64}` };
 
 /** GPT con salida estructurada (Responses API, JSON Schema estricto generado desde Zod). */
 export async function pedirEstructurado<T extends z.ZodType>(p: PeticionEstructurada<T>): Promise<z.infer<T>> {

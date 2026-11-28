@@ -19,6 +19,8 @@ lea o cambie datos con esa llave es la base misma:
 | Bucket de soportes privado, con tamaño y tipos limitados | `storage` | `revision_seguridad()` |
 | Rutas `/api/*`: cron con `CRON_SECRET` en tiempo constante; webhooks con firma (Wompi: checksum; WhatsApp: HMAC del secreto de la app) | `src/app/api` | `wompi.test.ts`, `servidor.test.ts`, E2E |
 | Consola: persona del equipo activa + verificación en dos pasos exigida **en la base** + permiso del rol, auditado | `private.exigir_staff` | `consola.test.ts` |
+| Archivos directo al bucket (R2 o Supabase): la base aparta cada ruta (rol, tipo por origen, 25 MB, cupo del plan) antes de firmar; la firma fija el tipo; el servidor confirma con HEAD y solo firma lecturas de rutas leídas con RLS | migración `almacenamiento`, `src/lib/almacenamiento` | `almacenamiento.test.ts`, `s3.test.ts` |
+| Recuperar la 2FA sin el autenticador: códigos de respaldo (sha256, un uso, 5 intentos/h) o correo + contraseña con 24 h de espera y enlace para cancelar; el equipo no puede recuperarse solo | migración `recuperar_2fa` | `recuperar-2fa.test.ts` |
 
 `revision_seguridad()` (migración `integraciones`) revisa la configuración completa en cada corrida de pruebas: tablas
 sin RLS, vistas inseguras, funciones expuestas, `search_path`, permisos sobre tablas sensibles y buckets públicos.

@@ -12,8 +12,8 @@ import { BotonGuia } from "@/components/guia/boton-guia";
 
 export const metadata = { title: "Seguridad" };
 
-export default async function Seguridad({ searchParams }: { searchParams: Promise<{ exigida?: string }> }) {
-  const { exigida } = await searchParams;
+export default async function Seguridad({ searchParams }: { searchParams: Promise<{ exigida?: string; recuperada?: string }> }) {
+  const { exigida, recuperada } = await searchParams;
   const ctx = await obtenerContexto();
   // El último ingreso solo lo sabe Auth (una consulta; el JWT no lo trae).
   const [{ data: auth }, { data: contacto }] = await Promise.all([
@@ -30,6 +30,13 @@ export default async function Seguridad({ searchParams }: { searchParams: Promis
         <div className="mb-4">
           <Aviso tipo="info">
             My House pide la verificación en dos pasos a quien administra un hogar. Actívala para seguir usando la app: protege los datos de toda tu familia.
+          </Aviso>
+        </div>
+      )}
+      {recuperada && (
+        <div className="mb-4">
+          <Aviso tipo="ok">
+            Recuperaste tu cuenta: quitamos la verificación en dos pasos y cerramos tu sesión en los demás dispositivos. Actívala de nuevo con tu celular y guarda los códigos de respaldo.
           </Aviso>
         </div>
       )}

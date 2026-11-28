@@ -3,7 +3,7 @@
  * Los campos deben coincidir con private.campos_integracion (migración integraciones).
  */
 
-export type Proveedor = "resend" | "wompi" | "whatsapp" | "anthropic" | "openai" | "n8n";
+export type Proveedor = "resend" | "wompi" | "whatsapp" | "anthropic" | "openai" | "n8n" | "r2";
 
 export type Campo = {
   clave: string;
@@ -17,7 +17,7 @@ export type Campo = {
 export type Integracion = {
   proveedor: Proveedor;
   nombre: string;
-  categoria: "Correo" | "Pagos" | "Mensajería" | "Inteligencia artificial" | "Automatizaciones";
+  categoria: "Correo" | "Pagos" | "Mensajería" | "Inteligencia artificial" | "Automatizaciones" | "Almacenamiento";
   descripcion: string;
   campos: Campo[];
   /** Ruta del webhook que hay que pegar en el panel del proveedor (si tiene). */
@@ -124,6 +124,27 @@ export const INTEGRACIONES: Integracion[] = [
     ],
     pasos: ["En tu n8n, ve a Settings → n8n API y crea una llave.", "Pega la dirección de tu n8n (sin /api) y la llave, guarda y prueba la conexión."],
     docs: "https://docs.n8n.io/api/",
+  },
+  {
+    proveedor: "r2",
+    nombre: "Archivos · Cloudflare R2",
+    categoria: "Almacenamiento",
+    descripcion: "Comprobantes, extractos y soportes de los hogares. El navegador sube directo al bucket con URLs firmadas; sin conectar, se usa Supabase Storage.",
+    campos: [
+      { clave: "cuenta_id", etiqueta: "ID de la cuenta de Cloudflare", secreto: false, placeholder: "a1b2c3…", ayuda: "En el panel de R2, a la derecha: «Account ID»." },
+      { clave: "bucket", etiqueta: "Bucket", secreto: false, placeholder: "my-house-soportes" },
+      { clave: "access_key_id", etiqueta: "Access Key ID", secreto: true },
+      { clave: "secret_access_key", etiqueta: "Secret Access Key", secreto: true },
+      { clave: "endpoint", etiqueta: "Endpoint (opcional)", secreto: false, opcional: true, placeholder: "https://<cuenta>.r2.cloudflarestorage.com", ayuda: "Solo si usas un endpoint de jurisdicción (por ejemplo …eu.r2.cloudflarestorage.com)." },
+    ],
+    pasos: [
+      "En dash.cloudflare.com → R2 Object Storage, crea un bucket privado (sin acceso público ni dominio público).",
+      "R2 → Manage API tokens → Create API token con permiso «Admin Read & Write» limitado a ese bucket (el permiso de admin solo hace falta para poner el CORS al conectar).",
+      "Copia el Account ID, el Access Key ID y el Secret Access Key (este último solo se muestra una vez).",
+      "Pega los datos y conecta: probamos el bucket y le ponemos el CORS para que la app pueda subir desde el navegador.",
+      "Pasa los archivos que ya estaban en Supabase con node scripts/migrar-soportes-r2.mjs.",
+    ],
+    docs: "https://developers.cloudflare.com/r2/api/s3/tokens/",
   },
 ];
 

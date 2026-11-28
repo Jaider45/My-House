@@ -19,6 +19,16 @@ export async function Contrasena() {
 /** El estado se consulta en el servidor: la tarjeta llega pintada (antes decía «Consultando…» hasta que el navegador preguntaba). */
 export async function EstadoDosPasos() {
   const supabase = await crearClienteServidor();
-  const { data } = await supabase.auth.mfa.listFactors();
-  return <DosPasos inicial={data?.totp.find((f) => f.status === "verified")?.id ?? null} />;
+  const [{ data }, { data: disponibles }, { data: usuario }] = await Promise.all([
+    supabase.auth.mfa.listFactors(),
+    supabase.rpc("codigos_respaldo_disponibles"),
+    supabase.auth.getUser(),
+  ]);
+  return (
+    <DosPasos
+      inicial={data?.totp.find((f) => f.status === "verified")?.id ?? null}
+      codigosDisponibles={disponibles ?? 0}
+      correo={usuario.user?.email ?? ""}
+    />
+  );
 }

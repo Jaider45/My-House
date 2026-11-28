@@ -10,7 +10,7 @@ import { TarjetaIntegracion, type Guardada } from "./tarjeta";
 
 export const metadata: Metadata = { title: "Integraciones" };
 
-const CATEGORIAS = ["Correo", "Pagos", "Mensajería", "Inteligencia artificial"] as const;
+const CATEGORIAS = ["Correo", "Pagos", "Mensajería", "Inteligencia artificial", "Almacenamiento"] as const;
 
 export default async function IntegracionesConsola() {
   const staff = await obtenerStaff();

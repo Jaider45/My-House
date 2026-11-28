@@ -24,18 +24,38 @@ export async function iniciarDosPasos(): Promise<{ error: string } | { inscripci
   return { inscripcion: { factorId: data.id, qr: data.totp.qr_code, secreto: data.totp.secret } };
 }
 
-export async function confirmarDosPasos(factorId: string, codigo: string): Promise<{ error?: string }> {
+/**
+ * Confirma el autenticador y entrega los 10 códigos de respaldo (decisión 50): la sesión ya quedó en AAL2, que es lo
+ * que exige `generar_codigos_respaldo`. Si fallaran, la 2FA queda activa igual y se generan desde Seguridad.
+ */
+export async function confirmarDosPasos(factorId: string, codigo: string): Promise<{ error?: string; codigos?: string[] }> {
   const code = codigo.replace(/\D/g, "");
   if (code.length !== 6) return { error: "Escribe los 6 dígitos del código." };
   const supabase = await crearClienteServidor();
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
-  return error ? { error: mensajeError(error) } : {};
+  if (error) return { error: mensajeError(error) };
+  const { data: codigos } = await supabase.rpc("generar_codigos_respaldo");
+  revalidatePath("/ajustes/seguridad");
+  return { codigos: codigos ?? undefined };
+}
+
+/** Códigos de respaldo nuevos: los anteriores dejan de servir. */
+export async function generarCodigosRespaldo(): Promise<{ error?: string; codigos?: string[] }> {
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.rpc("generar_codigos_respaldo");
+  if (error) return { error: mensajeError(error) };
+  revalidatePath("/ajustes/seguridad");
+  return { codigos: data };
 }
 
 export async function desactivarDosPasos(factorId: string): Promise<{ error?: string }> {
   const supabase = await crearClienteServidor();
   const { error } = await supabase.auth.mfa.unenroll({ factorId });
-  return error ? { error: mensajeError(error) } : {};
+  if (error) return { error: mensajeError(error) };
+  // Sin 2FA los códigos de respaldo no protegen nada; si se vuelve a activar, se entregan otros.
+  await supabase.rpc("borrar_mis_codigos_respaldo");
+  revalidatePath("/ajustes/seguridad");
+  return {};
 }
 
 /** Celular de la persona y si autoriza avisos de My House por WhatsApp (Meta exige el consentimiento). */

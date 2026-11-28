@@ -38,8 +38,8 @@ export function PestanasPlanea({ activa }: { activa: "/presupuesto" | "/metas" }
   );
 }
 
-/** Movimientos: todos, por revisar (comprobantes que esperan un dato) e importar extracto. */
-export async function PestanasMovimientos({ activa }: { activa: "/movimientos" | "/movimientos/revisar" | "/importar" }) {
+/** Movimientos: todos, por revisar (comprobantes que esperan un dato), análisis de gastos e importar extracto. */
+export async function PestanasMovimientos({ activa }: { activa: "/movimientos" | "/movimientos/revisar" | "/gastos" | "/importar" }) {
   const ctx = await obtenerContexto();
   const { count } = await ctx.supabase.from("receipts").select("id", { count: "exact", head: true }).eq("estado", "por_revisar");
   return (
@@ -49,6 +49,7 @@ export async function PestanasMovimientos({ activa }: { activa: "/movimientos" |
       pestanas={[
         { href: "/movimientos", texto: "Todos" },
         { href: "/movimientos/revisar", texto: "Por revisar", cuenta: count ?? 0, tonoCuenta: "error" },
+        { href: "/gastos", texto: "Análisis" },
         { href: "/importar", texto: "Importar extracto" },
       ]}
     />
