@@ -1,5 +1,5 @@
 import { parsearMonto } from "@/lib/dinero";
-import { parsearFecha, sumarDias } from "@/lib/fechas";
+import { parsearFecha } from "@/lib/fechas";
 
 /** Cómo leer el CSV de un banco. Se guarda por cuenta (accounts.mapeo_csv) para reutilizarlo. */
 export type Mapeo = {
@@ -81,30 +81,6 @@ export async function huellas(cuentaId: string, filas: FilaLeida[]): Promise<str
       return sha256(`${base}|${n}`);
     }),
   );
-}
-
-export type Existente = { fecha: string; monto: number; tipo: string; import_hash: string | null; origen: string };
-export type Clasificacion = "nuevo" | "duplicado" | "posible";
-
-/**
- * duplicado: la huella ya está en la cuenta (ya se importó).
- * posible: hay un movimiento no importado (manual, recurrente…) del mismo tipo y monto a ±2 días;
- * cada movimiento existente solo "empareja" una fila.
- */
-export function clasificar(filas: FilaLeida[], hashes: string[], existentes: Existente[]): Clasificacion[] {
-  const importadas = new Set(existentes.map((e) => e.import_hash).filter(Boolean));
-  const candidatos = existentes.filter((e) => !e.import_hash).map((e) => ({ ...e, usado: false }));
-  return filas.map((f, i) => {
-    if (importadas.has(hashes[i])) return "duplicado";
-    const desde = sumarDias(f.fecha, -2);
-    const hasta = sumarDias(f.fecha, 2);
-    const par = candidatos.find((c) => !c.usado && c.tipo === f.tipo && c.monto === f.monto && c.fecha >= desde && c.fecha <= hasta);
-    if (par) {
-      par.usado = true;
-      return "posible";
-    }
-    return "nuevo";
-  });
 }
 
 /** Índice de la fila de encabezado: la primera (de las 20 iniciales) con una columna "fecha" y 3+ celdas. */

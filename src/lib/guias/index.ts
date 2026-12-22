@@ -58,8 +58,8 @@ export type Guia = {
 };
 
 const MENU = '[aria-label="Navegación principal"]';
-/** Botón de crear de la pantalla: el del encabezado (desde tablet) o el flotante (celular). */
-const crear = (guia: string) => `[data-guia="${guia}"], [data-guia="boton-flotante"]`;
+/** Botón de crear de la pantalla: el del encabezado, visible en todos los tamaños (el flotante siempre es «Registrar»). */
+const crear = (guia: string) => `[data-guia="${guia}"]`;
 
 export const GUIAS: readonly Guia[] = [
   {

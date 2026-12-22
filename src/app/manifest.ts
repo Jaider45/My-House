@@ -20,6 +20,14 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/iconos/icono-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       { src: "/iconos/icono-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
+    // «Compartir» desde la galería o desde Nequi/Daviplata (Android con la app instalada): el service worker guarda
+    // el archivo un momento y abre Registrar → «Foto o PDF» con él listo para enviar al asistente.
+    share_target: {
+      action: "/compartir",
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: { files: [{ name: "archivos", accept: ["image/*", "application/pdf"] }] },
+    },
     shortcuts: [
       {
         name: "Registrar gasto",

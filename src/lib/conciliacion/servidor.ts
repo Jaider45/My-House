@@ -3,7 +3,9 @@ import type { obtenerContexto } from "@/lib/sesion";
 import { formatearCOP } from "@/lib/dinero";
 import { formatearDia, sumarDias } from "@/lib/fechas";
 import { mensajeError } from "@/lib/acciones";
+import { esGenerica } from "@/lib/comprobantes";
 import { buscarPar, buscarRegistrado, VENTANA_DIAS, type Candidato, type Par, type Pago } from ".";
+import { buscarTransferenciaPendiente, type TransferenciaPendiente } from "./propias";
 
 type Ctx = Awaited<ReturnType<typeof obtenerContexto>>;
 
@@ -14,7 +16,7 @@ const COLUMNAS = "id, fecha, monto, tipo, estado, category_id, debt_id, recurrin
  * programó (se programan 7 días antes), se generan los del mes: así un pago adelantado encuentra su pendiente y el
  * cron no lo vuelve a crear después.
  */
-export async function candidatosCerca(ctx: Ctx, tipo: Pago["tipo"], fecha: string): Promise<Candidato[]> {
+export async function candidatosCerca(ctx: Ctx, tipo: Pago["tipo"], fecha: string, raiz?: (id: string | null) => string | null): Promise<Candidato[]> {
   if (ctx.puedeEditar) {
     const { data: regla } = await ctx.supabase
       .from("recurring_rules")
@@ -26,20 +28,36 @@ export async function candidatosCerca(ctx: Ctx, tipo: Pago["tipo"], fecha: strin
       .maybeSingle();
     if (regla) await ctx.supabase.rpc("generar_pagos_mes", { p_household: ctx.hogar.id });
   }
-  const { data } = await ctx.supabase
-    .from("transactions")
-    .select(COLUMNAS)
-    .eq("tipo", tipo)
-    .gte("fecha", sumarDias(fecha, -VENTANA_DIAS))
-    .lte("fecha", sumarDias(fecha, VENTANA_DIAS))
-    .limit(200);
-  return (data ?? []) as Candidato[];
+  const [{ data }, aRaiz] = await Promise.all([
+    ctx.supabase
+      .from("transactions")
+      .select(COLUMNAS)
+      .eq("tipo", tipo)
+      .gte("fecha", sumarDias(fecha, -VENTANA_DIAS))
+      .lte("fecha", sumarDias(fecha, VENTANA_DIAS))
+      .limit(200),
+    raiz ?? raices(ctx),
+  ]);
+  return ((data ?? []) as Candidato[]).map((c) => ({ ...c, raiz: aRaiz(c.category_id) }));
+}
+
+/** Categoría principal de cada categoría («Vivienda» para «Vivienda › Arriendo»). */
+export async function raices(ctx: Ctx): Promise<(id: string | null) => string | null> {
+  const { data } = await ctx.supabase.from("categories").select("id, padre_id");
+  const padre = new Map((data ?? []).map((c) => [c.id, c.padre_id]));
+  return (id) => {
+    let actual = id;
+    for (let i = 0; actual && padre.get(actual) && i < 5; i++) actual = padre.get(actual)!;
+    return actual;
+  };
 }
 
 /** Busca el par del pago en la base (ver `buscarPar`). */
 export async function conciliar(ctx: Ctx, pago: Pago, o: { soloPendientes?: boolean } = {}): Promise<Par | null> {
   if (pago.tipo === "transferencia") return null;
-  return buscarPar(pago, await candidatosCerca(ctx, pago.tipo, pago.fecha), o);
+  const raiz = await raices(ctx);
+  const candidatos = await candidatosCerca(ctx, pago.tipo, pago.fecha, raiz);
+  return buscarPar({ ...pago, raiz: raiz(pago.category_id ?? null) }, candidatos, o);
 }
 
 export type DatosPago = {
@@ -81,9 +99,18 @@ export async function aplicarPar(ctx: Ctx, par: Par, d: DatosPago): Promise<{ id
     const cambio = d.monto !== c.monto ? ` (estaba en ${formatearCOP(c.monto)})` : "";
     return { id: c.id, texto: `Era el pago fijo «${nombre}» del ${formatearDia(c.fecha)}: lo marqué como pagado por ${formatearCOP(d.monto)}${cambio}, sin duplicarlo.` };
   }
-  if (debt_id !== c.debt_id || category_id !== c.category_id) {
-    const { error } = await ctx.supabase.from("transactions").update({ debt_id, category_id }).eq("id", c.id);
+  // El existente vino del extracto con un texto genérico («TRANSFERENCIA NEQUI») y el pago trae a quién fue
+  // («Juan Pérez», de la captura): queda el nombre; el texto del banco ya está en descripcion_banco.
+  const renombrar = d.comercio && esGenerica(c.comercio) && !esGenerica(d.comercio) ? d.comercio : null;
+  if (debt_id !== c.debt_id || category_id !== c.category_id || renombrar) {
+    const { error } = await ctx.supabase
+      .from("transactions")
+      .update({ debt_id, category_id, ...(renombrar ? { comercio: renombrar } : {}) })
+      .eq("id", c.id);
     if (error) throw new Error(mensajeError(error));
+  }
+  if (renombrar && par.motivo === "mismo") {
+    return { id: c.id, texto: `Ya estaba del extracto como «${c.comercio}» del ${formatearDia(c.fecha)}: le puse «${renombrar}» y guardé el comprobante, sin duplicarlo.` };
   }
   return par.motivo === "ligar_deuda"
     ? { id: c.id, texto: `Ya estaba registrado como «${nombre}» del ${formatearDia(c.fecha)}: lo dejé como abono a la deuda, sin duplicarlo.` }
@@ -129,4 +156,34 @@ export async function confirmarPendiente(ctx: Ctx, id: string): Promise<{ ok: bo
   const { data, error } = await ctx.supabase.from("transactions").update({ estado: "confirmado" }).eq("id", id).select("id");
   if (error) throw new Error(mensajeError(error));
   return { ok: data.length > 0, texto: "Confirmado." };
+}
+
+/**
+ * Pagar la tarjeta (transferencia banco → tarjeta) confirma su pago fijo pendiente en vez de crear otra
+ * transferencia (decisión 58): el pendiente toma el monto, la fecha y la cuenta reales. null = no había pendiente.
+ */
+export async function confirmarTransferenciaPendiente(
+  ctx: Ctx,
+  p: { fecha: string; monto: number; account_id: string; cuenta_destino_id: string },
+): Promise<{ id: string; texto: string } | null> {
+  const { data } = await ctx.supabase
+    .from("transactions")
+    .select("id, fecha, monto, account_id, cuenta_destino_id, comercio")
+    .eq("tipo", "transferencia")
+    .eq("estado", "programado")
+    .eq("cuenta_destino_id", p.cuenta_destino_id)
+    .gte("fecha", sumarDias(p.fecha, -12))
+    .lte("fecha", sumarDias(p.fecha, 12))
+    .limit(20);
+  const t = buscarTransferenciaPendiente(p, (data ?? []) as TransferenciaPendiente[]);
+  if (!t) return null;
+  const { data: hecho, error } = await ctx.supabase
+    .from("transactions")
+    .update({ estado: "confirmado", monto: p.monto, fecha: p.fecha, account_id: p.account_id })
+    .eq("id", t.id)
+    .select("id");
+  if (error) throw new Error(mensajeError(error));
+  if (!hecho.length) return null;
+  const cambio = t.monto !== p.monto ? ` (estaba en ${formatearCOP(t.monto)})` : "";
+  return { id: t.id, texto: `Era el pago fijo «${t.comercio || "pago de la tarjeta"}» del ${formatearDia(t.fecha)}: lo marqué como pagado por ${formatearCOP(p.monto)}${cambio}, sin duplicarlo.` };
 }

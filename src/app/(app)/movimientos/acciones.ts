@@ -9,8 +9,9 @@ import { idDe, mensajeError, NO_ENCONTRADO, SOLO_LECTURA, type Estado } from "@/
 import { movimientoDesdeFormulario } from "@/lib/ingesta";
 import { formatearCOP } from "@/lib/dinero";
 import { mesDe } from "@/lib/fechas";
+import { restoDelPresupuesto } from "@/lib/presupuesto/servidor";
 import { z } from "zod";
-import { aplicarPar, conciliar, confirmarPendiente } from "@/lib/conciliacion/servidor";
+import { aplicarPar, conciliar, confirmarPendiente, confirmarTransferenciaPendiente } from "@/lib/conciliacion/servidor";
 import type { Movimiento } from "@/lib/ingesta";
 import { aprenderCategorias } from "@/lib/categorizacion/servidor";
 
@@ -21,7 +22,13 @@ type Ctx = Awaited<ReturnType<typeof obtenerContexto>>;
  * crear otro. Devuelve la frase para la familia, o null si no había par.
  */
 async function confirmarSiEsPendiente(ctx: Ctx, m: Movimiento, client_id: string | null = null): Promise<string | null> {
-  if (!ctx.puedeEditar || m.estado !== "confirmado" || m.tipo === "transferencia") return null;
+  if (!ctx.puedeEditar || m.estado !== "confirmado") return null;
+  if (m.tipo === "transferencia") {
+    // Pagar la tarjeta confirma su pago fijo pendiente (decisión 58).
+    if (!m.cuenta_destino_id) return null;
+    const r = await confirmarTransferenciaPendiente(ctx, { fecha: m.fecha, monto: m.monto, account_id: m.account_id, cuenta_destino_id: m.cuenta_destino_id });
+    return r?.texto ?? null;
+  }
   const par = await conciliar(ctx, { tipo: m.tipo, fecha: m.fecha, monto: m.monto, category_id: m.category_id, comercio: m.comercio, debt_id: m.debt_id }, { soloPendientes: true });
   if (!par) return null;
   const r = await aplicarPar(ctx, par, { monto: m.monto, fecha: m.fecha, account_id: m.account_id, category_id: m.category_id, debt_id: m.debt_id, client_id, tax_tag_id: m.tax_tag_id });
@@ -109,6 +116,9 @@ export async function registrarRapido(_: Estado, datos: FormData): Promise<Estad
     datos.set("nota", `${nota ? `${nota} · ` : ""}US$ ${usd.toLocaleString("es-CO", { maximumFractionDigits: 2 })} a TRM ${formatearTrm(trm.valor)}`);
   }
   datos.set("member_id", ctx.miembro.id);
+  // «Guardar sin categoría»: entra a Movimientos → Por revisar, que lista lo que tiene concepto y no categoría.
+  const sinCategoria = datos.get("revisar_despues") === "1" && !String(datos.get("category_id") ?? "");
+  if (sinCategoria && !String(datos.get("comercio") ?? "").trim()) datos.set("comercio", "Sin detalle");
   const r = movimientoDesdeFormulario(datos);
   if (!r.ok) return { error: r.error };
   // Clave que generó el dispositivo: si este mismo registro ya llegó (la respuesta se perdió y la cola lo reenvió),
@@ -132,8 +142,11 @@ export async function registrarRapido(_: Estado, datos: FormData): Promise<Estad
   if (error?.code === "23505" && client_id && error.message.includes("transactions_client_id_unico")) return { ok: listo };
   if (error) return { error: mensajeError(error) };
   refrescar();
-  return { ok: listo };
+  if (sinCategoria) return { ok: `${listo} Quedó en «Por revisar» para ponerle categoría después.` };
+  const resto = r.movimiento.tipo === "gasto" && r.movimiento.estado === "confirmado" ? await restoDelPresupuesto(ctx, r.movimiento) : null;
+  return { ok: resto ? `${listo} ${resto}` : listo };
 }
+
 
 export async function eliminarMovimiento(_: Estado, datos: FormData): Promise<Estado> {
   const ctx = await obtenerContexto();

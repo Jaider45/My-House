@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useCallback, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Aviso, clasesBoton, cx } from "@/components/ui";
 import { Icono, type NombreIcono } from "@/components/marca";
@@ -10,6 +10,7 @@ import { BotonGuia } from "@/components/guia/boton-guia";
 import { adjuntarComprobantes } from "../comprobantes/chat";
 import { enviarAlAsistente } from "../comprobantes/acciones";
 import { RegistroRapido, type Sugerencia } from "./registro-rapido";
+import { PorWhatsApp, type DatosWhatsapp } from "./por-whatsapp";
 import type { Categoria } from "@/lib/categorias";
 import type { CuentaOpcion } from "@/lib/catalogos";
 import type { OpcionDeuda } from "@/components/ui/campo-deuda";
@@ -17,6 +18,9 @@ import type { OpcionDeuda } from "@/components/ui/campo-deuda";
 export type DatosEscribir = { cuentas: CuentaOpcion[]; categorias: Categoria[]; deudas?: OpcionDeuda[]; frecuentes: string[]; sugerencias: Sugerencia[]; hoy: string; soloGasto?: boolean; trm?: number | null };
 
 export type Modo = "escribir" | "foto" | "whatsapp";
+
+/** Caché donde `public/sw.js` deja lo compartido a My House. */
+const CACHE_COMPARTIDO = "my-house-compartido";
 
 const MODOS: { id: Modo; texto: string; icono: NombreIcono }[] = [
   { id: "escribir", texto: "Escribirlo", icono: "egresos" },
@@ -33,6 +37,7 @@ export function VentanaRegistrar({
   sinCuentas,
   iaLista,
   sobrePantalla,
+  whatsapp = null,
 }: {
   /** Datos de «Escribirlo»; null = rol de solo lectura. */
   datos: DatosEscribir | null;
@@ -40,6 +45,8 @@ export function VentanaRegistrar({
   iaLista: boolean;
   /** Se abrió encima de otra pantalla (ruta interceptada). */
   sobrePantalla: boolean;
+  /** Registrar por WhatsApp (null = el canal no está configurado). */
+  whatsapp?: DatosWhatsapp;
 }) {
   const router = useRouter();
   const inicial = useSearchParams().get("modo");
@@ -92,7 +99,7 @@ export function VentanaRegistrar({
           <RegistroRapido {...datos} alGuardar={cerrar} />
         ))}
       {modo === "foto" && <SubirComprobantes habilitado={iaLista} />}
-      {modo === "whatsapp" && <PorWhatsApp />}
+      {modo === "whatsapp" && <PorWhatsApp datos={whatsapp} />}
     </MarcoVentana>
   );
 }
@@ -111,6 +118,30 @@ function SubirComprobantes({ habilitado }: { habilitado: boolean }) {
     return r;
   }, null);
   const agregar = (lista: FileList | null) => setArchivos((a) => [...a, ...Array.from(lista ?? [])].slice(0, 5));
+  // «Compartir a My House» (share_target): el service worker dejó los archivos en una caché; se toman y se borran.
+  const compartido = useSearchParams().get("compartido") === "1";
+  useEffect(() => {
+    if (!compartido || !habilitado || typeof caches === "undefined") return;
+    let vigente = true;
+    (async () => {
+      const cache = await caches.open(CACHE_COMPARTIDO);
+      const claves = await cache.keys();
+      const recibidos = await Promise.all(
+        claves.map(async (k) => {
+          const r = await cache.match(k);
+          if (!r) return null;
+          const nombre = decodeURIComponent(r.headers.get("x-nombre") ?? "compartido");
+          return new File([await r.blob()], nombre, { type: r.headers.get("content-type") ?? "" });
+        }),
+      );
+      await caches.delete(CACHE_COMPARTIDO);
+      const listos = recibidos.filter((f): f is File => f !== null);
+      if (vigente && listos.length) setArchivos((a) => [...a, ...listos].slice(0, 5));
+    })().catch(() => {});
+    return () => {
+      vigente = false;
+    };
+  }, [compartido, habilitado]);
 
   if (!habilitado)
     return (
@@ -177,25 +208,5 @@ function SubirComprobantes({ habilitado }: { habilitado: boolean }) {
         </button>
       )}
     </form>
-  );
-}
-
-/** «Por WhatsApp»: así funcionará; el canal aún no está conectado (decisión 36: el webhook solo registra eventos). */
-function PorWhatsApp() {
-  return (
-    <div className="flex flex-col gap-3 pb-5">
-      <div className="flex flex-col gap-2 rounded-2xl bg-[#e9f3ee] p-4">
-        <span className="self-end rounded-xl rounded-br-[4px] bg-[#d9fdd3] px-3 py-2 text-[15px]">almuerzo 32 mil nequi</span>
-        <span className="max-w-[85%] self-start rounded-xl rounded-bl-[4px] bg-white px-3 py-2 text-[15px]">
-          <b>My House</b>
-          <br />
-          Registré $32.000 en Restaurantes y salidas desde Nequi. ¿Está bien?
-        </span>
-      </div>
-      <p className="text-[15px] leading-[23px] text-cuerpo">
-        Escribe el gasto como se lo dirías a alguien, o reenvía la foto de la factura, y te confirmamos en el mismo chat.
-      </p>
-      <Aviso tipo="info">Muy pronto: estamos conectando My House con WhatsApp. Mientras tanto, usa «Escribirlo» o «Foto o PDF».</Aviso>
-    </div>
   );
 }

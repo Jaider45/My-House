@@ -22,6 +22,13 @@ describe("validarMovimiento", () => {
     expect(validarMovimiento({ tipo: "gasto", fecha: "2026-11-04", monto: 1, account_id: A, origen: "importacion" }).ok).toBe(true);
   });
 
+  it("registro rápido «revisar después»: acepta un gasto sin categoría y no deja el campo en el movimiento", () => {
+    const r = validarMovimiento({ tipo: "gasto", fecha: "2026-11-04", monto: 1, account_id: A, revisar_despues: true });
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.movimiento.category_id).toBeNull();
+    expect(r.ok && "revisar_despues" in r.movimiento).toBe(false);
+  });
+
   it("transferencia: exige destino distinto y descarta la categoría", () => {
     expect(validarMovimiento({ tipo: "transferencia", fecha: "2026-11-04", monto: 1, account_id: A }).ok).toBe(false);
     expect(validarMovimiento({ tipo: "transferencia", fecha: "2026-11-04", monto: 1, account_id: A, cuenta_destino_id: A }).ok).toBe(false);

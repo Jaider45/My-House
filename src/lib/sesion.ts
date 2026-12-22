@@ -97,3 +97,19 @@ export const obtenerContexto = cache(async (): Promise<Contexto & { supabase: Aw
     }),
   };
 });
+
+/**
+ * Contexto de una sesión abierta fuera del navegador (mensajes de WhatsApp, decisión 56): el mismo que da
+ * `obtenerContexto`, pero con un cliente que lleva el token de esa sesión. RLS aplica igual. null si el token no
+ * trae hogar (la persona no tiene hogar activo).
+ */
+export async function contextoDeToken(
+  supabase: Awaited<ReturnType<typeof crearClienteServidor>>,
+  token: string,
+): Promise<(Contexto & { supabase: Awaited<ReturnType<typeof crearClienteServidor>> }) | null> {
+  const { data } = await supabase.auth.getClaims(token);
+  const claims = data?.claims;
+  const hogar = (claims as { hogar?: ClaimHogar } | undefined)?.hogar;
+  if (!claims?.sub || !hogar?.hogar_id || hogar.suspendido) return null;
+  return { supabase, ...armar(claims.sub, (claims.email as string | undefined) ?? "", hogar) };
+}

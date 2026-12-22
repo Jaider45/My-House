@@ -6,21 +6,46 @@ import { Aviso, Boton, Campo, Selector, Tarjeta } from "@/components/ui";
 import { formatearCOP } from "@/lib/dinero";
 import { formatearFecha } from "@/lib/fechas";
 import { opcionesCategoria, type Categoria } from "@/lib/categorias";
-import { detectarEncabezado, formatoPara, leerFilas, sugerirMapeo, type Clasificacion, type FormatoExtracto, type Mapeo } from "@/lib/importacion";
+import { detectarEncabezado, formatoPara, leerFilas, sugerirMapeo, type FormatoExtracto, type Mapeo } from "@/lib/importacion";
+import type { Clasificacion, Emparejado } from "@/lib/conciliacion";
+import { esGenerica } from "@/lib/comprobantes";
 import { claveAgrupar, ETIQUETA_FUENTE, opcionesConNueva, type Fuente, type Sugerencia } from "@/lib/categorizacion";
-import { analizarImportacion, categorizarConIa, importarMovimientos, leerExtractoPdf } from "./acciones";
+import { analizarImportacion, categorizarConIa, importarMovimientos, leerExtractoPdf, type Contraparte } from "./acciones";
 import { subirArchivo } from "@/lib/almacenamiento/subir";
 
 type Cuenta = { id: string; nombre: string; mapeo_csv: Mapeo | null };
 type Archivo = { nombre: string; columnas: string[]; filas: Record<string, string>[] };
 /** `fuente`: de dónde salió la categoría (null = la eligió la persona o no hay). `tocada`: la cambió la persona. */
 /** `sugerencia`: la última propuesta (para la categoría nueva y la etiqueta DIAN de la IA). */
-type Revision = { estado: Clasificacion; incluir: boolean; category_id: string | null; fuente: Fuente | null; confianza?: number; tocada: boolean; sugerencia?: Sugerencia | null };
+/**
+ * `par`: el movimiento ya registrado que es esta fila; `unir`: se une con él en vez de crear otro (decisión 57).
+ * `comercio`: a quién fue, si la persona lo escribió o aceptó la sugerencia (`contraparte`) de una transferencia genérica.
+ */
+type Revision = {
+  estado: Clasificacion;
+  incluir: boolean;
+  category_id: string | null;
+  fuente: Fuente | null;
+  confianza?: number;
+  tocada: boolean;
+  sugerencia?: Sugerencia | null;
+  par?: Emparejado["par"];
+  unir: boolean;
+  comercio: string;
+  contraparte?: Contraparte | null;
+  /** Plata entre cuentas propias (decisión 58): la otra cuenta. Se guarda como transferencia, sin categoría. */
+  transferir: string | null;
+  cuenta?: Emparejado["cuenta"];
+  sugerida?: Emparejado["sugerida"];
+};
 
 const ETIQUETA: Record<Clasificacion, { texto: string; clase: string }> = {
   nuevo: { texto: "Nuevo", clase: "bg-ok-fondo text-ok-tinta" },
   duplicado: { texto: "Ya importado", clase: "bg-pista text-cuerpo" },
-  posible: { texto: "¿Duplicado?", clase: "bg-alerta-fondo text-alerta-tinta" },
+  registrado: { texto: "Ya registrado", clase: "bg-pista text-cuerpo" },
+  pago_fijo: { texto: "Pago fijo", clase: "bg-pista text-cuerpo" },
+  propia: { texto: "Entre tus cuentas", clase: "bg-pista text-cuerpo" },
+  posible: { texto: "¿Es el mismo?", clase: "bg-alerta-fondo text-alerta-tinta" },
 };
 
 /** Lee el CSV como UTF-8; si aparecen caracteres dañados, lo relee como Windows-1252 (común en bancos). */
@@ -150,10 +175,27 @@ export function Importador({
     if (!lectura?.validas.length) return;
     iniciar(async () => {
       const r = await analizarImportacion({ cuentaId, filas: lectura.validas });
-      if (r.error || !r.estados) return setMensaje({ tipo: "error", texto: r.error ?? "No se pudo analizar." });
-      const nueva = r.estados.map((estado, i) => {
+      if (r.error || !r.pares) return setMensaje({ tipo: "error", texto: r.error ?? "No se pudo analizar." });
+      const nueva = r.pares.map(({ estado, par, cuenta, sugerida }, i): Revision => {
         const s = r.sugerencias?.[i];
-        return { estado, incluir: estado === "nuevo", category_id: s?.category_id ?? null, fuente: s?.fuente ?? null, confianza: s?.confianza, tocada: false, sugerencia: s };
+        // Lo ya registrado se une solo; lo dudoso espera a que la persona diga «es ese» o «es otro».
+        const unir = estado === "registrado" || estado === "pago_fijo" || (estado === "propia" && !!par);
+        return {
+          estado,
+          par,
+          unir,
+          transferir: estado === "propia" ? (cuenta?.id ?? null) : null,
+          cuenta,
+          sugerida,
+          incluir: estado === "nuevo" || estado === "propia" || unir,
+          category_id: s?.category_id ?? null,
+          fuente: s?.fuente ?? null,
+          confianza: s?.confianza,
+          tocada: false,
+          sugerencia: s,
+          comercio: "",
+          contraparte: r.contrapartes?.[i],
+        };
       });
       setRevision(nueva);
       if (iaDisponible) categorizarConModelo(nueva);
@@ -161,7 +203,7 @@ export function Importador({
   }
 
   /** Filas por importar sin categoría ni cambio de la persona: lo que se le pregunta a la IA. */
-  const faltantes = (rs: Revision[]) => rs.map((r, i) => i).filter((i) => rs[i].estado !== "duplicado" && !rs[i].category_id && !rs[i].tocada);
+  const faltantes = (rs: Revision[]) => rs.map((r, i) => i).filter((i) => rs[i].estado !== "duplicado" && !rs[i].unir && !rs[i].transferir && !rs[i].category_id && !rs[i].tocada);
 
   function categorizarConModelo(actual: Revision[] | undefined = revision) {
     if (!lectura || !actual) return;
@@ -219,7 +261,7 @@ export function Importador({
           const r = revision[i];
           // La etiqueta DIAN de la IA solo vale con la categoría que ella propuso.
           const etiqueta = r.sugerencia && r.category_id === r.sugerencia.category_id ? (r.sugerencia.etiqueta ?? null) : null;
-          return { ...f, incluir: r.incluir, category_id: r.category_id, etiqueta };
+          return { ...f, incluir: r.incluir, category_id: r.category_id, etiqueta, unir_con: r.unir ? (r.par?.id ?? null) : null, comercio: r.comercio.trim() || null, transferir: r.transferir };
         }),
         banco: formatoPara(archivo.columnas, formatos)?.banco ?? null,
         invalidas: lectura.errores.length,
@@ -229,7 +271,7 @@ export function Importador({
       if (r.error) return setMensaje({ tipo: "error", texto: r.error });
       setMensaje({
         tipo: "ok",
-        texto: `Importados ${r.importadas} movimientos. ${r.duplicadas} filas no se importaron.${r.reglas ? ` Aprendí ${r.reglas} ${r.reglas === 1 ? "comercio nuevo" : "comercios nuevos"}: la próxima vez saldrán categorizados.` : ""}`,
+        texto: `Importados ${r.importadas} movimientos${r.unidas ? ` y unidos ${r.unidas} que ya habías registrado (sin duplicarlos)` : ""}. ${r.duplicadas} filas no se importaron.${r.reglas ? ` Aprendí ${r.reglas} ${r.reglas === 1 ? "comercio nuevo" : "comercios nuevos"}: la próxima vez saldrán categorizados.` : ""}`,
       });
       setRevision(undefined);
       setTexto(undefined);
@@ -250,11 +292,13 @@ export function Importador({
   );
 
   const resumen = revision && {
-    incluidas: revision.filter((r) => r.incluir).length,
+    incluidas: revision.filter((r) => r.incluir && !r.unir).length,
+    transferencias: revision.filter((r) => r.incluir && r.transferir).length,
+    unir: revision.filter((r) => r.incluir && r.unir).length,
     duplicadas: revision.filter((r) => r.estado === "duplicado").length,
-    posibles: revision.filter((r) => r.estado === "posible").length,
-    sinCategoria: revision.filter((r) => r.incluir && !r.category_id).length,
-    porFuente: revision.filter((r) => r.incluir && r.fuente).length,
+    posibles: revision.filter((r) => r.estado === "posible" && !r.incluir).length,
+    sinCategoria: revision.filter((r) => r.incluir && !r.unir && !r.transferir && !r.category_id).length,
+    porFuente: revision.filter((r) => r.incluir && !r.unir && r.fuente).length,
   };
   const actualizar = (i: number, cambio: Partial<Revision>) => setRevision((rs) => rs?.map((r, j) => (j === i ? { ...r, ...cambio } : r)));
 
@@ -343,8 +387,20 @@ export function Importador({
       {revision && lectura && resumen && (
         <Tarjeta titulo="3. Revisar e importar">
           <p className="mb-3 text-sm">
-            <strong>{resumen.incluidas}</strong> por importar · {resumen.duplicadas} ya importados · {resumen.posibles} posibles duplicados
-            (desmarcados: parecen registros manuales; márcalos si son distintos).
+            <strong>{resumen.incluidas}</strong> por importar · <strong>{resumen.unir}</strong> ya los tenías registrados (se unen, sin
+            duplicar) · {resumen.duplicadas} ya importados
+            {resumen.transferencias > 0 && (
+              <>
+                {" "}
+                · <strong>{resumen.transferencias}</strong> entre tus cuentas (no son gasto ni ingreso)
+              </>
+            )}
+            {resumen.posibles > 0 && (
+              <>
+                {" "}
+                · <strong>{resumen.posibles}</strong> por decidir: dime si son el mismo que ya registraste.
+              </>
+            )}
           </p>
           <div className="mb-3 space-y-2 rounded-xl bg-pista p-3 text-sm">
             <p>
@@ -376,8 +432,11 @@ export function Importador({
                       aria-label={`Importar fila ${f.fila}`}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{f.descripcion || "(sin descripción)"}</span>
-                      <span className="text-xs text-tenue">{formatearFecha(f.fecha)}</span>
+                      <span className="block truncate text-sm font-medium">{(r.unir && r.par?.comercio) || r.comercio || f.descripcion || "(sin descripción)"}</span>
+                      <span className="text-xs text-tenue">
+                        {formatearFecha(f.fecha)}
+                        {((r.unir && r.par?.comercio) || r.comercio) && ` · En el banco: ${f.descripcion}`}
+                      </span>
                     </span>
                     <span className={`text-sm font-semibold tabular-nums ${f.tipo === "ingreso" ? "text-ok-tinta" : "text-error-tinta"}`}>
                       {f.tipo === "ingreso" ? "+" : "−"}
@@ -386,14 +445,26 @@ export function Importador({
                   </div>
                   <div className="flex items-center gap-2 pl-7">
                     <span className={`rounded-full px-2 py-0.5 text-[11px] ${ETIQUETA[r.estado].clase}`}>{ETIQUETA[r.estado].texto}</span>
-                    {r.estado !== "duplicado" && r.fuente && r.category_id && (
+                    {r.transferir && (
+                      <EntreCuentas
+                        r={r}
+                        tipo={f.tipo}
+                        cuentas={cuentas.filter((c) => c.id !== cuentaId)}
+                        alCambiar={(id) => actualizar(i, { transferir: id })}
+                        alQuitar={() => actualizar(i, { transferir: null, unir: false, par: r.estado === "propia" ? undefined : r.par, estado: r.estado === "propia" ? "nuevo" : r.estado })}
+                      />
+                    )}
+                    {r.par && !r.transferir && r.estado !== "duplicado" && r.estado !== "propia" && (
+                      <Pareja r={r} monto={f.monto} alUnir={(unir) => actualizar(i, { unir, incluir: true })} />
+                    )}
+                    {r.estado !== "duplicado" && !r.unir && !r.transferir && r.fuente && r.category_id && (
                       <span className="rounded-full bg-pista px-2 py-0.5 text-[11px] text-cuerpo" title="De dónde salió la categoría">
                         {r.category_id.startsWith("nueva:") ? "Nueva · " : ""}
                         {ETIQUETA_FUENTE[r.fuente]}
                         {r.confianza != null && ` ${r.confianza} %`}
                       </span>
                     )}
-                    {r.estado !== "duplicado" && (
+                    {r.estado !== "duplicado" && !r.unir && !r.transferir && (
                       <select
                         value={r.category_id ?? ""}
                         onChange={(e) => elegirCategoria(i, e.target.value || null)}
@@ -409,15 +480,147 @@ export function Importador({
                       </select>
                     )}
                   </div>
+                  {r.incluir && !r.unir && !r.transferir && esGenerica(f.descripcion) && (
+                    <AQuien
+                      r={r}
+                      tipo={f.tipo}
+                      alPropia={(c) => actualizar(i, { transferir: c.id, cuenta: { ...c, segura: true }, estado: "propia" })}
+                      alEscribir={(comercio) => actualizar(i, { comercio })}
+                      alAceptar={(c) => actualizar(i, { comercio: c.comercio, ...(c.category_id && !r.tocada ? { category_id: c.category_id, fuente: null, tocada: true } : {}) })}
+                    />
+                  )}
                 </li>
               );
             })}
           </ul>
-          <Boton type="button" onClick={importar} disabled={pendiente || pensando || !resumen.incluidas} className="mt-3 w-full">
-            {pendiente ? "Importando…" : `Importar ${resumen.incluidas} movimientos`}
+          <Boton type="button" onClick={importar} disabled={pendiente || pensando || !(resumen.incluidas + resumen.unir)} className="mt-3 w-full">
+            {pendiente ? "Importando…" : resumen.unir ? `Importar ${resumen.incluidas} y unir ${resumen.unir}` : `Importar ${resumen.incluidas} movimientos`}
           </Boton>
         </Tarjeta>
       )}
     </div>
+  );
+}
+
+/** Con qué movimiento ya registrado se une la fila, y la opción de decir que es otro (o que sí es ese). */
+function Pareja({ r, monto, alUnir }: { r: Revision; monto: number; alUnir: (unir: boolean) => void }) {
+  const par = r.par!;
+  const nombre = `«${par.comercio || "sin nombre"}» del ${formatearFecha(par.fecha)}`;
+  const boton = "rounded-full border border-control px-2 py-0.5 text-[11px] font-medium";
+  if (r.unir)
+    return (
+      <span className="flex min-w-0 flex-wrap items-center gap-1 text-[11px] text-cuerpo">
+        {par.programado ? `Confirma el pago fijo ${nombre}` : `Se une con ${nombre}`}
+        {par.programado && par.monto !== monto && ` (estaba en ${formatearCOP(par.monto)})`}
+        <button type="button" className={boton} onClick={() => alUnir(false)}>
+          Es otro
+        </button>
+      </span>
+    );
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-1 text-[11px] text-cuerpo">
+      {r.incluir ? `Se importa como nuevo (no ${nombre})` : `¿Es ${nombre}?`}
+      <button type="button" className={boton} onClick={() => alUnir(true)}>
+        Sí, es ese
+      </button>
+      {!r.incluir && (
+        <button type="button" className={boton} onClick={() => alUnir(false)}>
+          No, es otro
+        </button>
+      )}
+    </span>
+  );
+}
+
+/** Transferencia genérica («TRANSFERENCIA NEQUI»): a quién fue, con la sugerencia de lo pagado antes por ese monto. */
+function AQuien({
+  r,
+  tipo,
+  alEscribir,
+  alAceptar,
+  alPropia,
+}: {
+  r: Revision;
+  tipo: "gasto" | "ingreso";
+  alEscribir: (v: string) => void;
+  alAceptar: (c: Contraparte) => void;
+  alPropia: (c: { id: string; nombre: string }) => void;
+}) {
+  const c = r.contraparte;
+  const s = r.sugerida;
+  return (
+    <div className="flex flex-wrap items-center gap-2 pl-7">
+      <input
+        value={r.comercio}
+        onChange={(e) => alEscribir(e.target.value)}
+        maxLength={120}
+        placeholder="¿A quién? (el banco no lo dice)"
+        aria-label="A quién fue"
+        className="min-h-8 min-w-0 flex-1 rounded-lg border border-control bg-transparent px-2 text-xs"
+      />
+      {c && r.comercio !== c.comercio && (
+        <button type="button" onClick={() => alAceptar(c)} className="rounded-full bg-alerta-fondo px-2 py-0.5 text-[11px] text-alerta-tinta">
+          ¿{c.comercio}? ({c.veces} {c.veces === 1 ? "vez" : "veces"} este monto)
+        </button>
+      )}
+      {s && (
+        <button type="button" onClick={() => alPropia(s)} className="rounded-full border border-control px-2 py-0.5 text-[11px] font-medium">
+          {tipo === "gasto" ? `Fue a mi ${s.nombre}` : `Vino de mi ${s.nombre}`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Plata entre cuentas propias: a qué cuenta fue (o de cuál vino), para cambiarla si se adivinó mal, y la salida si
+ * en realidad fue un gasto o un ingreso de verdad.
+ */
+function EntreCuentas({
+  r,
+  tipo,
+  cuentas,
+  alCambiar,
+  alQuitar,
+}: {
+  r: Revision;
+  tipo: "gasto" | "ingreso";
+  cuentas: { id: string; nombre: string }[];
+  alCambiar: (id: string) => void;
+  alQuitar: () => void;
+}) {
+  const boton = "rounded-full border border-control px-2 py-0.5 text-[11px] font-medium";
+  const par = r.par;
+  return (
+    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-[11px] text-cuerpo">
+      {par ? (
+        <>
+          {par.programado
+            ? `Confirma el pago fijo «${par.comercio || "sin nombre"}» del ${formatearFecha(par.fecha)}`
+            : `${tipo === "gasto" ? "Es lo que entró a" : "Es lo que salió de"} ${r.cuenta?.nombre ?? "tu otra cuenta"} el ${formatearFecha(par.fecha)}: se vuelve una transferencia`}
+        </>
+      ) : (
+        <>
+          {tipo === "gasto" ? "Pasa a" : "Viene de"}
+          <select
+            value={r.transferir ?? ""}
+            onChange={(e) => alCambiar(e.target.value)}
+            aria-label={tipo === "gasto" ? "Cuenta destino" : "Cuenta de origen"}
+            className={`min-h-7 rounded-lg border bg-transparent px-1 text-[11px] ${r.cuenta?.segura === false ? "border-alerta-tinta" : "border-control"}`}
+          >
+            {cuentas.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nombre}
+              </option>
+            ))}
+          </select>
+          {r.cuenta?.segura === false && <span className="text-alerta-tinta">¿es esa?</span>}
+          <span>· no cuenta como {tipo}</span>
+        </>
+      )}
+      <button type="button" className={boton} onClick={alQuitar}>
+        {tipo === "gasto" ? "No, es un gasto" : "No, es un ingreso"}
+      </button>
+    </span>
   );
 }

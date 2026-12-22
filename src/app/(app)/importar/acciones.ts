@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { obtenerContexto } from "@/lib/sesion";
 import { idDe, mensajeError, NO_ENCONTRADO, SOLO_LECTURA, type Estado } from "@/lib/acciones";
-import { clasificar, huellas, type Clasificacion, type FilaLeida } from "@/lib/importacion";
+import { huellas, type FilaLeida } from "@/lib/importacion";
+import { emparejarExtracto, sugerirContraparte, type Emparejado, type Registrado } from "@/lib/conciliacion";
+import { nombreTransferencia, type CuentaPropia } from "@/lib/conciliacion/propias";
 import type { Sugerencia } from "@/lib/categorizacion";
 import { aprenderCategorias, etiquetasPorCodigo, resolverCategorias, sugerirCategorias } from "@/lib/categorizacion/servidor";
 import { validarMovimiento } from "@/lib/ingesta";
@@ -36,7 +38,12 @@ const mapeo = z.object({
   gastosNegativos: z.boolean(),
 });
 
-export type Analisis = { error?: string; estados?: Clasificacion[]; sugerencias?: (Sugerencia | null)[] };
+/** `contrapartes`: para transferencias genéricas sin pareja («TRANSFERENCIA NEQUI»), a quién se le pagó ese monto antes. */
+export type Contraparte = { comercio: string; category_id: string | null; veces: number };
+export type Analisis = { error?: string; pares?: Emparejado[]; sugerencias?: (Sugerencia | null)[]; contrapartes?: (Contraparte | null)[] };
+
+const COLUMNAS_REGISTRADO =
+  "id, fecha, monto, tipo, estado, category_id, debt_id, recurring_rule_id, comercio, account_id, cuenta_destino_id, import_hash, import_hash_destino, origen";
 
 /**
  * Clasifica cada fila (nuevo / duplicado / posible) y sugiere categoría con las reglas del hogar, su historial y
@@ -49,20 +56,50 @@ export async function analizarImportacion(entrada: { cuentaId: string; filas: Fi
   const ctx = await obtenerContexto();
 
   const fechas = filas.map((f) => f.fecha).sort();
-  const [existentes, sugeridas, hashes] = await Promise.all([
+  const desde = sumarDias(fechas[0], -10);
+  const hasta = sumarDias(fechas[fechas.length - 1], 10);
+  const [propios, otros, historia, sugeridas, hashes, cuentas, miembros] = await Promise.all([
+    // De esta cuenta (también lo que entra a ella por transferencia): lo importado (huellas) y lo registrado.
     ctx.supabase
       .from("transactions")
-      .select("fecha, monto, tipo, import_hash, origen")
-      .eq("account_id", cuentaId)
-      .gte("fecha", sumarDias(fechas[0], -2))
-      .lte("fecha", sumarDias(fechas[fechas.length - 1], 2))
+      .select(COLUMNAS_REGISTRADO)
+      .or(`account_id.eq.${cuentaId},cuenta_destino_id.eq.${cuentaId}`)
+      .gte("fecha", desde)
+      .lte("fecha", hasta)
       .limit(20_000),
+    // De las demás: una captura guardada con otra cuenta, o el otro lado ya importado de una transferencia propia
+    // (lo que salió del banco hacia el Nequi, visto desde el Nequi).
+    ctx.supabase
+      .from("transactions")
+      .select(COLUMNAS_REGISTRADO)
+      .neq("account_id", cuentaId)
+      .or(`cuenta_destino_id.is.null,cuenta_destino_id.neq.${cuentaId}`)
+      .gte("fecha", desde)
+      .lte("fecha", hasta)
+      .limit(5000),
+    // Para adivinar a quién fue una transferencia genérica: lo pagado en los últimos meses.
+    ctx.supabase
+      .from("transactions")
+      .select("fecha, monto, tipo, comercio, category_id")
+      .eq("estado", "confirmado")
+      .gte("fecha", sumarDias(fechas[0], -200))
+      .lte("fecha", fechas[fechas.length - 1])
+      .order("fecha", { ascending: false })
+      .limit(5000),
     sugerirCategorias(ctx, filas, { conIa: false }),
     huellas(cuentaId, filas),
+    ctx.supabase.from("accounts").select("id, tipo, nombre, entidad, ultimos4").eq("archivada", false),
+    ctx.supabase.from("members").select("nombre"),
   ]);
-  if (existentes.error) return { error: mensajeError(existentes.error) };
+  const error = propios.error ?? otros.error ?? historia.error ?? cuentas.error;
+  if (error) return { error: mensajeError(error) };
 
-  return { estados: clasificar(filas, hashes, existentes.data), sugerencias: sugeridas.sugerencias };
+  const pares = emparejarExtracto(filas, hashes, [...(propios.data ?? []), ...(otros.data ?? [])] as Registrado[], cuentaId, {
+    cuentas: (cuentas.data ?? []) as CuentaPropia[],
+    nombres: (miembros.data ?? []).map((m) => m.nombre),
+  });
+  const contrapartes = filas.map((f, i) => (pares[i].estado === "nuevo" ? sugerirContraparte(f, historia.data ?? []) : null));
+  return { pares, sugerencias: sugeridas.sugerencias, contrapartes };
 }
 
 const pendiente = z.object({ descripcion: z.string().max(200), tipo: z.enum(["ingreso", "gasto"]) });
@@ -78,7 +115,7 @@ export async function categorizarConIa(entrada: { filas: { descripcion: string; 
   return { sugerencias: res.sugerencias, aviso: res.aviso };
 }
 
-export type Resultado = { error?: string; importadas?: number; duplicadas?: number; reglas?: number };
+export type Resultado = { error?: string; importadas?: number; unidas?: number; duplicadas?: number; reglas?: number };
 
 /**
  * Importa las filas marcadas. Recibe TODAS las filas del archivo para calcular las huellas igual que en el
@@ -89,8 +126,20 @@ export async function importarMovimientos(entrada: {
   cuentaId: string;
   archivo: string;
   mapeo: z.infer<typeof mapeo>;
-  /** `category_id`: id o categoría nueva por crear (`nueva:…`); `etiqueta`: código DIAN que propuso la IA. */
-  filas: (FilaLeida & { incluir: boolean; category_id: string | null; etiqueta?: string | null })[];
+  /**
+   * `category_id`: id o categoría nueva por crear (`nueva:…`); `etiqueta`: código DIAN que propuso la IA;
+   * `unir_con`: movimiento ya registrado con que se une la fila (no se crea otro); `comercio`: a quién fue, si la
+   * persona lo escribió («TRANSFERENCIA NEQUI» → «Doña Rosa»); `transferir`: la otra cuenta de la familia si es plata
+   * entre cuentas propias (pago de la tarjeta, recarga al Nequi propio): se guarda como transferencia.
+   */
+  filas: (FilaLeida & {
+    incluir: boolean;
+    category_id: string | null;
+    etiqueta?: string | null;
+    unir_con?: string | null;
+    comercio?: string | null;
+    transferir?: string | null;
+  })[];
   /** Banco del formato reconocido (Catálogos) y filas que no se pudieron leer: métricas de la consola. */
   banco?: string | null;
   invalidas?: number;
@@ -110,6 +159,9 @@ export async function importarMovimientos(entrada: {
             incluir: z.boolean(),
             category_id: z.union([z.uuid(), z.string().regex(/^nueva:(gasto|ingreso)\|[^|]{1,60}\|[^|]{0,60}$/)]).nullable(),
             etiqueta: z.string().max(40).nullish(),
+            unir_con: z.uuid().nullish(),
+            comercio: z.string().trim().max(120).nullish(),
+            transferir: z.uuid().nullish(),
           }),
         )
         .min(1)
@@ -156,50 +208,180 @@ export async function importarMovimientos(entrada: {
     .single();
   if (eLote) return { error: mensajeError(eLote) };
 
+  // Cuentas propias de las transferencias (RLS: solo las del hogar), para validar y nombrar.
+  const ids = [...new Set(elegidas.flatMap(({ f }) => (f.transferir ? [f.transferir] : [])))];
+  const { data: otrasCuentas } = ids.length
+    ? await ctx.supabase.from("accounts").select("id, tipo, nombre, entidad, ultimos4").in("id", [...ids, cuentaId])
+    : { data: [] };
+  const cuentaDe = new Map(((otrasCuentas ?? []) as CuentaPropia[]).map((c) => [c.id, c]));
+  if (ids.some((id) => id === cuentaId || !cuentaDe.has(id))) {
+    await ctx.supabase.from("import_batches").delete().eq("id", lote.id);
+    return { error: "Una transferencia apunta a una cuenta que no existe o es la misma del extracto." };
+  }
+
+  // Las que ya estaban registradas se unen (decisión 57): el movimiento conserva su nombre y recibe la huella.
+  // Con `transferir`, el otro lado de una transferencia propia que se importó suelto pasa a ser la transferencia.
+  const aUnir = elegidas.filter(({ f }) => f.unir_con);
+  let unidas: number;
+  try {
+    unidas =
+      (await unirConRegistrados(ctx, cuentaId, aUnir.filter(({ f }) => !f.transferir).map(({ f, hash }) => ({ ...f, unir_con: f.unir_con!, hash })))) +
+      (await unirOtroLado(ctx, cuentaId, cuentaDe, aUnir.filter(({ f }) => f.transferir).map(({ f, hash }) => ({ ...f, unir_con: f.unir_con!, transferir: f.transferir!, hash }))));
+  } catch (e) {
+    await ctx.supabase.from("import_batches").delete().eq("id", lote.id);
+    return { error: e instanceof Error ? e.message : "No pude unir los movimientos ya registrados." };
+  }
+
   const registros = [];
-  for (const { f, hash } of elegidas) {
+  /** Transferencias que entran a esta cuenta: su huella es la del lado destino. */
+  const entrantes = [];
+  for (const { f, hash } of elegidas.filter(({ f }) => !f.unir_con)) {
+    const otra = f.transferir ? cuentaDe.get(f.transferir) : undefined;
+    // Entre cuentas propias: si sale de esta cuenta va a la otra; si entra, viene de la otra.
+    const [origen, destino] = otra ? (f.tipo === "gasto" ? [cuentaId, otra.id] : [otra.id, cuentaId]) : [cuentaId, null];
     const v = validarMovimiento({
-      tipo: f.tipo,
+      tipo: otra ? "transferencia" : f.tipo,
       fecha: f.fecha,
       monto: f.monto,
-      account_id: cuentaId,
+      account_id: origen,
+      cuenta_destino_id: destino,
       category_id: f.category_id,
-      comercio: f.descripcion,
+      comercio: f.comercio || (otra ? nombreTransferencia(cuentaDe.get(destino!)!) : f.descripcion),
       origen: "importacion",
     });
     if (!v.ok) return { error: `Fila ${f.fila}: ${v.error}` };
     // La etiqueta DIAN de la categoría la pone el trigger de la base; aquí solo la que la IA reconoció en la fila.
-    const tax = f.etiqueta ? etiquetas.get(f.etiqueta) : undefined;
-    registros.push({ ...v.movimiento, ...(tax ? { tax_tag_id: tax } : {}), household_id: ctx.hogar.id, import_batch_id: lote.id, import_hash: hash });
+    const tax = f.etiqueta && !otra ? etiquetas.get(f.etiqueta) : undefined;
+    const base = { ...v.movimiento, ...(tax ? { tax_tag_id: tax } : {}), household_id: ctx.hogar.id, import_batch_id: lote.id, descripcion_banco: f.descripcion || null };
+    if (otra && f.tipo === "ingreso") entrantes.push({ ...base, import_hash: null, import_hash_destino: hash });
+    else registros.push({ ...base, import_hash: hash });
   }
 
-  const { data: insertadas, error } = await ctx.supabase
-    .from("transactions")
-    .upsert(registros, { onConflict: "account_id,import_hash", ignoreDuplicates: true })
-    .select("id");
+  const [normales, destino] = await Promise.all([
+    registros.length
+      ? ctx.supabase.from("transactions").upsert(registros, { onConflict: "account_id,import_hash", ignoreDuplicates: true }).select("id")
+      : { data: [], error: null },
+    entrantes.length
+      ? ctx.supabase.from("transactions").upsert(entrantes, { onConflict: "cuenta_destino_id,import_hash_destino", ignoreDuplicates: true }).select("id")
+      : { data: [], error: null },
+  ]);
+  const error = normales.error ?? destino.error;
   if (error) {
     await ctx.supabase.from("import_batches").delete().eq("id", lote.id);
     return { error: mensajeError(error) };
   }
-  const importadas = insertadas?.length ?? 0;
-  const duplicadas = filas.length - importadas;
+  const importadas = (normales.data?.length ?? 0) + (destino.data?.length ?? 0);
+  const duplicadas = filas.length - importadas - unidas;
   await Promise.all([
     ctx.supabase.from("import_batches").update({ filas_importadas: importadas, filas_duplicadas: duplicadas }).eq("id", lote.id),
     ctx.supabase.from("accounts").update({ mapeo_csv: r.data.mapeo }).eq("id", cuentaId),
   ]);
   if (!importadas) await ctx.supabase.from("import_batches").delete().eq("id", lote.id);
   const reglas =
-    importadas && r.data.aprender !== false
+    (importadas || unidas) && r.data.aprender !== false
       ? await aprenderCategorias(
           ctx,
-          elegidas.flatMap(({ f }) => (f.category_id && f.descripcion ? [{ descripcion: f.descripcion, category_id: f.category_id }] : [])),
+          elegidas.flatMap(({ f }) => {
+            if (f.transferir) return [];
+            const nombre = f.comercio || f.descripcion;
+            return f.category_id && nombre ? [{ descripcion: nombre, category_id: f.category_id }] : [];
+          }),
         )
       : 0;
 
   revalidatePath("/importar");
   revalidatePath("/movimientos");
   revalidatePath("/");
-  return { importadas, duplicadas, reglas };
+  revalidatePath("/recurrentes");
+  revalidatePath("/cuentas");
+  return { importadas, unidas, duplicadas, reglas };
+}
+
+type Ctx = Awaited<ReturnType<typeof obtenerContexto>>;
+
+/**
+ * Une cada fila con el movimiento que ya estaba registrado: guarda la huella (reimportar el extracto la reconoce) y
+ * el texto del banco, conserva el nombre y la fecha que puso la familia, y si era un pago fijo pendiente lo confirma
+ * con el monto y la fecha del banco. Se relee cada movimiento con RLS: solo se une lo del hogar y aún sin importar.
+ */
+async function unirConRegistrados(
+  ctx: Ctx,
+  cuentaId: string,
+  filas: { unir_con: string; hash: string; fecha: string; monto: number; descripcion: string; category_id: string | null; comercio?: string | null }[],
+): Promise<number> {
+  if (!filas.length) return 0;
+  const ids = [...new Set(filas.map((f) => f.unir_con))];
+  if (ids.length !== filas.length) throw new Error("Dos filas del extracto apuntan al mismo movimiento registrado.");
+  const { data, error } = await ctx.supabase.from("transactions").select(COLUMNAS_REGISTRADO).in("id", ids);
+  if (error) throw new Error(mensajeError(error));
+  const existentes = new Map((data as Registrado[]).map((e) => [e.id, e]));
+  let unidas = 0;
+  for (const f of filas) {
+    const e = existentes.get(f.unir_con);
+    if (!e) continue;
+    const programado = e.estado === "programado";
+    const entra = e.tipo === "transferencia" && e.cuenta_destino_id === cuentaId;
+    // Ya no está o ya se concilió por este lado: no se toca.
+    if ((entra ? e.import_hash_destino : e.tipo === "transferencia" ? e.import_hash : e.import_hash || e.origen === "importacion")) continue;
+    // Transferencia que entra a esta cuenta (el pago de la tarjeta visto desde la tarjeta): su huella va en
+    // `import_hash_destino` (decisión 58); la del banco sigue en `import_hash`.
+    const { data: hecho, error: eUnir } = await ctx.supabase
+      .from("transactions")
+      .update({
+        descripcion_banco: f.descripcion || null,
+        ...(entra ? { import_hash_destino: f.hash } : { import_hash: f.hash, account_id: cuentaId }),
+        ...(programado ? { estado: "confirmado" as const, monto: f.monto, fecha: f.fecha } : {}),
+        ...(!e.category_id && f.category_id ? { category_id: f.category_id } : {}),
+        ...(f.comercio ? { comercio: f.comercio } : {}),
+      })
+      .eq("id", e.id)
+      .select("id");
+    if (eUnir) throw new Error(mensajeError(eUnir));
+    unidas += hecho.length;
+  }
+  return unidas;
+}
+
+/**
+ * El otro lado de una transferencia propia ya estaba importado como gasto o ingreso suelto (salió del banco como
+ * «TRANSFERENCIA NEQUI»; ahora entra al Nequi): ese movimiento pasa a ser la transferencia, sin categoría, y guarda
+ * las dos huellas —cada extracto reconoce la suya al reimportar—. No se crea otro.
+ */
+async function unirOtroLado(
+  ctx: Ctx,
+  cuentaId: string,
+  cuentaDe: Map<string, CuentaPropia>,
+  filas: { unir_con: string; transferir: string; hash: string; tipo: "gasto" | "ingreso"; monto: number; descripcion: string; comercio?: string | null }[],
+): Promise<number> {
+  if (!filas.length) return 0;
+  const { data, error } = await ctx.supabase.from("transactions").select(COLUMNAS_REGISTRADO).in("id", filas.map((f) => f.unir_con));
+  if (error) throw new Error(mensajeError(error));
+  const existentes = new Map((data as Registrado[]).map((e) => [e.id, e]));
+  let unidas = 0;
+  for (const f of filas) {
+    const e = existentes.get(f.unir_con);
+    // Debe ser el lado contrario, en la otra cuenta y por el mismo monto; si cambió desde el análisis, no se toca.
+    if (!e || e.tipo === "transferencia" || e.tipo === f.tipo || e.account_id !== f.transferir || e.monto !== f.monto) continue;
+    const sale = f.tipo === "gasto"; // sale de esta cuenta hacia la del movimiento existente
+    const destino = cuentaDe.get(sale ? f.transferir : cuentaId)!;
+    const { data: hecho, error: eUnir } = await ctx.supabase
+      .from("transactions")
+      .update({
+        tipo: "transferencia",
+        category_id: null,
+        debt_id: null,
+        tax_tag_id: null,
+        comercio: f.comercio || nombreTransferencia(destino),
+        ...(sale
+          ? { account_id: cuentaId, cuenta_destino_id: f.transferir, import_hash: f.hash, import_hash_destino: e.import_hash, descripcion_banco: f.descripcion || null }
+          : { cuenta_destino_id: cuentaId, import_hash_destino: f.hash }),
+      })
+      .eq("id", e.id)
+      .select("id");
+    if (eUnir) throw new Error(mensajeError(eUnir));
+    unidas += hecho.length;
+  }
+  return unidas;
 }
 
 export async function deshacerLote(_: Estado, datos: FormData): Promise<Estado> {

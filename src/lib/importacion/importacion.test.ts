@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clasificar, detectarEncabezado, formatoPara, huellas, leerFilas, normalizarDescripcion, sugerirMapeo, type Existente, type Mapeo } from ".";
+import { detectarEncabezado, formatoPara, huellas, leerFilas, normalizarDescripcion, sugerirMapeo, type Mapeo } from ".";
+import { emparejarExtracto, type Registrado } from "@/lib/conciliacion";
 
 const CUENTA = "cuenta-1";
 const unico: Mapeo = { fecha: "Fecha", descripcion: "Descripción", modo: "unico", monto: "Valor", gastosNegativos: true };
@@ -73,14 +74,34 @@ function extracto(desde: string, hasta: string) {
   return filas;
 }
 
-async function importar(filas: Record<string, string>[], existentes: Existente[]) {
+let siguiente = 0;
+const registrado = (x: Partial<Registrado>): Registrado => ({
+  id: `r${siguiente++}`,
+  fecha: "2026-08-14",
+  monto: 12_900,
+  tipo: "gasto",
+  estado: "confirmado",
+  category_id: null,
+  debt_id: null,
+  recurring_rule_id: null,
+  comercio: null,
+  account_id: CUENTA,
+  cuenta_destino_id: null,
+  import_hash: null,
+  origen: "manual",
+  ...x,
+});
+
+async function importar(filas: Record<string, string>[], existentes: Registrado[]) {
   const { validas } = leerFilas(filas, unico);
   const hashes = await huellas(CUENTA, validas);
-  const estados = clasificar(validas, hashes, existentes);
-  const nuevas: Existente[] = validas
-    .filter((_, i) => estados[i] === "nuevo")
-    .map((v) => ({ fecha: v.fecha, monto: v.monto, tipo: v.tipo, import_hash: hashes[validas.indexOf(v)], origen: "importacion" }));
-  return { validas, estados, nuevas };
+  const pares = emparejarExtracto(validas, hashes, existentes, CUENTA);
+  const estados = pares.map((p) => p.estado);
+  const nuevas = validas
+    .map((v, i) => ({ v, i }))
+    .filter(({ i }) => estados[i] === "nuevo")
+    .map(({ v, i }) => registrado({ fecha: v.fecha, monto: v.monto, tipo: v.tipo, comercio: v.descripcion, import_hash: hashes[i], origen: "importacion" }));
+  return { validas, estados, pares, nuevas };
 }
 
 describe("duplicados de importación", () => {
@@ -115,17 +136,18 @@ describe("duplicados de importación", () => {
     expect(segundo.estados).toEqual(["duplicado", "duplicado", "nuevo"]);
   });
 
-  it("marca como posible duplicado un registro manual de igual monto a ±2 días, una sola vez", async () => {
-    const manual: Existente[] = [{ fecha: "2026-08-14", monto: 12_900, tipo: "gasto", import_hash: null, origen: "manual" }];
-    const { estados } = await importar(
+  it("une un registro manual de igual monto que el banco asentó después, una sola vez", async () => {
+    const manual = registrado({ id: "manual", comercio: "D1" });
+    const { estados, pares } = await importar(
       [
         { Fecha: "15/08/2026", Descripción: "Tienda D1", Valor: "-12.900" },
         { Fecha: "16/08/2026", Descripción: "Tienda D1", Valor: "-12.900" },
         { Fecha: "20/08/2026", Descripción: "Otra", Valor: "-12.900" },
       ],
-      manual,
+      [manual],
     );
-    expect(estados).toEqual(["posible", "nuevo", "nuevo"]);
+    expect(estados).toEqual(["registrado", "nuevo", "nuevo"]);
+    expect(pares[0].par?.id).toBe("manual");
   });
 
   it("la huella depende de la cuenta", async () => {

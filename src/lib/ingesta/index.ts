@@ -41,17 +41,20 @@ export const esquemaMovimiento = z
     estado: z.enum(["confirmado", "programado"]).default("confirmado"),
     ambito: z.enum(["personal", "negocio"]).default("personal"),
     origen: z.enum(ORIGENES).default("manual"),
+    /** Registro rápido sin categoría: entra a «Por revisar» y se categoriza después. No es una columna. */
+    revisar_despues: z.boolean().default(false),
   })
   .superRefine((m, c) => {
     if (m.tipo === "transferencia") {
       if (!m.cuenta_destino_id) c.addIssue({ code: "custom", path: ["cuenta_destino_id"], message: "Elige la cuenta destino." });
       if (m.cuenta_destino_id === m.account_id) c.addIssue({ code: "custom", path: ["cuenta_destino_id"], message: "La cuenta destino debe ser otra." });
-    } else if (!m.category_id && m.origen === "manual") {
+    } else if (!m.category_id && m.origen === "manual" && !m.revisar_despues) {
       // Lo importado puede entrar sin categoría y categorizarse después.
       c.addIssue({ code: "custom", path: ["category_id"], message: "Elige una categoría." });
     }
   })
-  .transform((m) =>
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- revisar_despues solo decide la validación
+  .transform(({ revisar_despues, ...m }) =>
     m.tipo === "transferencia" ? { ...m, category_id: null, debt_id: null } : { ...m, cuenta_destino_id: null, debt_id: m.tipo === "gasto" ? m.debt_id : null },
   );
 
@@ -84,5 +87,6 @@ export function movimientoDesdeFormulario(datos: FormData) {
     ambito: (v("ambito") || undefined) as EntradaMovimiento["ambito"],
     // Registrar → «Lo pago después»: queda pendiente (programado) hasta que se marque como pagado.
     estado: (v("estado") || undefined) as EntradaMovimiento["estado"],
+    revisar_despues: v("revisar_despues") === "1",
   });
 }

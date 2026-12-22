@@ -67,11 +67,18 @@ export function reglaPara(comercio: string, reglas: ReglaComercio[]): ReglaComer
 }
 
 /**
+ * Canales por donde se mueve la plata (Nequi, Daviplata, Bre-B…): dicen cómo se pagó, no a quién. «TRANSFERENCIA
+ * NEQUI» no identifica a nadie: aprender «nequi» mandaría todas las transferencias a la misma categoría.
+ */
+export const CANALES = "nequi daviplata transfiya breb bre llave llaves dale movii ahorromano bancamia";
+
+/**
  * Palabras con que los bancos envuelven al comercio («COMPRA EN», «PAGO PSE», «TRANSF A»…). No identifican a nadie:
  * un patrón «pago pse» mandaría todos los pagos PSE a la misma categoría.
  */
 const RUIDO = new Set(
   (
+    CANALES + " " +
     "compra compras pago pagos pse abono abonos transferencia transf trans traslado retiro retiros cargo cargos debito " +
     "credito automatico automatica domiciliacion consignacion deposito recibido recibida enviado enviada avance cuota nro num ref referencia comp tarj tarjeta " +
     "pos web internet app movil virtual canal sucursal oficina cajero atm ach nacional internacional por con del los las " +
@@ -86,6 +93,9 @@ const significativa = (p: string) => !RUIDO.has(p) && !/^\d+$/.test(p) && (p.len
 export function patronDe(comercio: string): string {
   return clave(comercio).split(" ").filter(significativa).slice(0, 2).join(" ");
 }
+
+/** Descripción que no dice a quién se pagó («TRANSFERENCIA NEQUI», «PAGO PSE 0012»): solo canal y relleno. */
+export const esGenerica = (descripcion: string | null) => !patronDe(descripcion ?? "");
 
 /**
  * Decide qué hacer con un comprobante leído: registrarlo, pedir que se revise (falta un dato o la lectura es
@@ -108,6 +118,8 @@ export function decidir(
     umbral?: number;
     hoy: string;
     cuentaPorDefecto: string | null;
+    /** Mensaje escrito (sin archivo): si no dice la fecha, es de hoy («almuerzo 32 mil nequi»). */
+    fechaPorDefecto?: string | null;
   },
 ): Decision {
   if (!l.es_comprobante) return { accion: "descartar", motivo: l.pregunta ?? "No parece un comprobante de pago." };
@@ -118,7 +130,7 @@ export function decidir(
   const category_id = regla?.category_id ?? buscar(o.categorias, l.categoria) ?? (debt_id ? (o.categoriaDeudas ?? null) : null);
   const cuentaLeida = buscar(o.cuentas, l.cuenta);
   const fecha = l.fecha ? parsearFecha(l.fecha) : null;
-  const fechaValida = fecha && fecha <= o.hoy ? fecha : null;
+  const fechaValida = fecha && fecha <= o.hoy ? fecha : !l.fecha && o.fechaPorDefecto ? o.fechaPorDefecto : null;
   const monto = l.total && l.total > 0 ? Math.round(l.total) : null;
 
   const faltante = !monto

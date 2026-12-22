@@ -50,6 +50,13 @@ describe("decidir", () => {
     expect(decidir({ ...lectura, categoria: "Ferretería" }, opciones)).toMatchObject({ accion: "revisar", category_id: null });
   });
 
+  it("un mensaje escrito sin fecha es de hoy; una fecha futura sigue preguntándose", () => {
+    const sinFecha = { ...lectura, fecha: null };
+    expect(decidir(sinFecha, opciones)).toMatchObject({ accion: "revisar", pregunta: "¿De qué fecha es?" });
+    expect(decidir(sinFecha, { ...opciones, fechaPorDefecto: opciones.hoy })).toMatchObject({ accion: "registrar", fecha: opciones.hoy });
+    expect(decidir({ ...lectura, fecha: "2026-12-01" }, { ...opciones, fechaPorDefecto: opciones.hoy })).toMatchObject({ accion: "revisar" });
+  });
+
   it("con baja confianza pregunta, salvo que una regla aprendida resuelva la categoría", () => {
     expect(decidir({ ...lectura, confianza: 40, pregunta: "¿Es Éxito o Carulla?" }, opciones)).toMatchObject({ accion: "revisar", pregunta: "¿Es Éxito o Carulla?" });
     const reglas = [{ patron: "exito", category_id: "c-mercado", ambito: null, activa: true }];

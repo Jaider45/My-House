@@ -70,7 +70,7 @@ sección Admin SaaS del lienzo «My House — Pantallas webapp», `project/Admin
    fecha del SQL; `tests/rls/recurrentes.test.ts` verifica que coincidan.
    Cuidado con Cache Components: en una página, llamar `obtenerContexto()` antes de `hoy()`.
 8. `tax_tags.renglon_formulario` vacío hasta validarlo contra el formulario 210 del año.
-9. Pago de tarjeta = transferencia banco → tarjeta; el gasto cuenta cuando se compra.
+9. Pago de tarjeta = transferencia banco → tarjeta; el gasto cuenta cuando se compra (cómo se reconoce: ver 58).
 10. Patrimonio bruto del semáforo = saldos de cuentas del titular (no incluye inmuebles/vehículos: limitación conocida).
     Semáforo: verde < 70 %, amarillo 70–99 %, rojo ≥ 100 % del tope; el porcentaje se trunca. Consignaciones =
     ingresos a cuentas banco + transferencias recibidas en banco (puede sobrestimar; es lo prudente).
@@ -118,8 +118,8 @@ sección Admin SaaS del lienzo «My House — Pantallas webapp», `project/Admin
     cascada). En tarjetas, el "saldo inicial" se captura como deuda y se guarda negativo.
 20. Importación CSV: se parsea en el navegador (UTF-8, o Windows-1252 si hay caracteres dañados), se detecta
     el encabezado y se recuerda el mapeo por cuenta. Huella = sha256(cuenta|fecha|tipo|monto|descripción
-    normalizada|n-ésima repetición en el archivo), recalculada en el servidor. "Posible duplicado" = movimiento
-    no importado de igual tipo y monto a ±2 días (se presenta desmarcado). Lo importado puede quedar sin
+    normalizada|n-ésima repetición en el archivo), recalculada en el servidor. Lo ya registrado se une en vez de
+    duplicarse (ver 57). Lo importado puede quedar sin
     categoría; se sugiere la de comercios ya categorizados. Deshacer = borrar el lote (cascada).
     Extractos de ejemplo: `node scripts/generar-extractos.mjs` → `docs/ejemplos/`.
 21. Diseño visual: sistema "My House" (lienzo de pantallas en claude.ai). Tokens en `src/app/globals.css` (`@theme`:
@@ -416,8 +416,8 @@ sección Admin SaaS del lienzo «My House — Pantallas webapp», `project/Admin
     Movimientos (con los comprobantes por revisar), Asistente; Pagos (pagos fijos con los vencidos, deudas,
     recordatorios); Planea (presupuesto, metas); Impuestos; Aprende (Academia «Nuevo»); abajo Cuentas, Hogar y ajustes,
     Ayuda y el hogar activo. Barra lateral pegada al borde: 84 px en laptop, 272 px en escritorio. Celular: barra
-    inferior (Inicio, Movimientos, Presupuesto, Pagos fijos, Más → `/mas`) y botón flotante con texto según la sección
-    («Pago fijo», «Deuda»…; abre su ventana). Secciones con pestañas (`PestanasSeccion`, `pestanas-secciones.tsx`):
+    inferior (Inicio, Movimientos, Presupuesto, Pagos fijos, Más → `/mas`) y botón flotante «Registrar» (antes
+    cambiaba según la sección; ver 55). Secciones con pestañas (`PestanasSeccion`, `pestanas-secciones.tsx`):
     Movimientos (Todos, Por revisar = `/movimientos/revisar`, Importar), Pagos y Planea. Crear = **ventana**
     (`src/components/ui/ventana.tsx`): `?nuevo=1` en la URL la abre (Atrás la cierra; `?nuevo=abono-<id>`,
     `aporte-<id>`, `editar-<id>` para las de una fila), hoja desde abajo en celular/tablet; los formularios usan
@@ -507,6 +507,85 @@ sección Admin SaaS del lienzo «My House — Pantallas webapp», `project/Admin
     categoría variable no esencial (o sin categoría), de un comercio (`patronDe`) que se repite `veces` (4) o más por mes
     en promedio; «al año» = promedio mensual × 12. El admin lo ajusta en la misma pantalla. Consultas de a 1000 filas
     (PostgREST corta ahí). Comercio visible: `bonito()` quita «COMPRA EN», «PAGO PSE»… y números del final.
+
+55. Ritmo de registro (2026-12-21, rama `feat/ritmo-registro`). Registrar → «Escribirlo»: **¿Cuándo?** Hoy / Ayer /
+    Otro día (fecha ≤ hoy; «Guardar y otro» conserva el día, para ponerse al día). **Guardar sin categoría**: el botón
+    se habilita con monto y cuenta; sin categoría manda `revisar_despues=1` (campo del esquema de `src/lib/ingesta`
+    que solo salta la exigencia de categoría y no llega a la base) y, si no hay concepto, `comercio = "Sin detalle"`
+    para que aparezca en Movimientos → Por revisar. **Respuesta útil**: un gasto confirmado con categoría responde lo
+    que queda del presupuesto de su categoría principal este mes (`restoDelPresupuesto`: pagos fijos mensualizados +
+    gasto variable, contra lo confirmado del árbol; calla si no hay presupuesto o algo falla). **Botón flotante**
+    siempre «Registrar»; `AccionPrincipal` («Nueva deuda»…) ahora se ve también en celular y las guías la iluminan a
+    ella (`crear()` ya no incluye el flotante). **Compartir a My House** (`share_target` del manifest, POST
+    multipart a `/compartir`): `public/sw.js` guarda los archivos en la caché `my-house-compartido` y abre
+    `/rapido?modo=foto&compartido=1`; «Foto o PDF» los toma y borra la caché. Sin SW activo, `src/app/compartir/route.ts`
+    solo redirige a «Foto o PDF» (los bytes nunca pasan por el servidor, decisión 51). Solo Android/Chrome con la app
+    instalada; iOS no admite share_target.
+
+56. Registrar por WhatsApp (2026-12-21, rama `feat/ritmo-registro`; migración `registro_whatsapp`). **El canal vive
+    fuera de la app**: un intermediario (n8n + Evolution en el VPS, o Meta) llama `POST /api/mensajes`
+    (`{ de, id, texto?, archivo?: { base64, mime, nombre? } }`, `Authorization: Bearer MENSAJES_SECRETO`) y envía la
+    `respuesta` al chat (`null` = no contestar: repetido, grupo, vacío). **Vincular = demostrar el número**: Registrar →
+    «Por WhatsApp» → `crear_codigo_whatsapp` (6 caracteres, sha256, 15 min) → la persona manda «vincular CODIGO» desde
+    ese WhatsApp (enlace `wa.me` con el texto listo) → `vincular_whatsapp` (service_role) marca
+    `contactos.telefono_verificado` (único entre verificados; 5 códigos errados por número y hora). Cambiar el número en
+    Configuración quita la verificación (trigger). **Sesión real por mensaje** (`src/lib/mensajeria/servidor.ts`): el
+    servidor genera un enlace mágico (no envía correo), lo verifica y usa ese token (`contextoDeToken`): RLS, cupo de IA,
+    `created_by` y hogar activo como en la app; la llave service_role solo vincula, busca el dueño del número y
+    deduplica (`mensaje_entrante_nuevo`, 30 días). `cerrar()` revoca la sesión. Nunca procesar datos del hogar con
+    service_role: `catalogos` y compañía no filtran por hogar, confían en RLS. El texto va al mismo asistente
+    (`src/lib/comprobantes/servidor.ts`, sacado de `comprobantes/acciones.ts` para compartirlo) con `origen
+    'whatsapp'`; un mensaje escrito sin fecha es de hoy (`fechaPorDefecto`; fotos y PDF siguen exigiéndola). Responde
+    con lo que queda del presupuesto (`restoDelPresupuesto`, ahora en `src/lib/presupuesto/servidor.ts`). Fotos/PDF:
+    base64 ≤ 3 MB, se suben con la sesión (`archivo_reservar` + URL firmada + `confirmarSubidas`). Solo quienes editan
+    (como el asistente en la app). Comandos (`src/lib/mensajeria`, puro): «vincular X», «ayuda», «recordar 8pm»,
+    «baja»; lo demás es un registro. **Recordatorio diario**: `GET /api/mensajes/recordatorios` (n8n cada hora en
+    punto; `?hora=` para pruebas) devuelve `{ para, texto }` de quienes eligieron esa hora y hoy no registraron nada
+    (`created_by`, sin pagos fijos). Variables: `MENSAJES_SECRETO`, `NEXT_PUBLIC_WHATSAPP_NUMERO` (en el build).
+
+57. Conciliar extractos (2026-12-21, rama `feat/ritmo-registro`; migración `conciliar_extractos`). **Un pago real =
+    un movimiento; capturas, extracto y pago fijo son evidencias que se le unen.** El importador ya no usa su
+    comparación propia (monto exacto ±2 días, misma cuenta, «¿Duplicado?» desmarcado que no unía nada): usa
+    `emparejarExtracto` (`src/lib/conciliacion`), que mira lo de la cuenta y lo no importado de las demás. Estados:
+    `duplicado` (huella), `registrado` (mismo monto, el banco asienta de 2 días antes a 5 después, su cuenta y un
+    nombre que no contradice: se **une**), `pago_fijo` (`puntajePendiente`, o monto exacto ±10 días aunque el texto sea
+    genérico: se confirma con el monto y la fecha del banco), `posible` (otra cuenta, nombre que contradice o empate
+    entre dos iguales: «¿Es «X»?» Sí, es ese / No, es otro) y `nuevo`. Cada existente se usa una vez y gana la pareja
+    de menor puntaje del archivo. Las transferencias cuentan por lado (el pago de la tarjeta es el gasto del banco).
+    **Unir** (`unirConRegistrados`, relee con RLS): conserva nombre, fecha y categoría de la familia; pone `import_hash`
+    (reimportar lo reconoce), `account_id` de la cuenta del extracto y `descripcion_banco` (columna nueva: el texto del
+    banco). No lleva `import_batch_id`: deshacer el lote no borra lo que la familia registró. En el lado destino de una
+    transferencia solo se anota el texto. **Al revés** (extracto primero, captura después): `puntajeConfirmado` acepta
+    hasta 5 días si lo existente tiene texto genérico, y `aplicarPar` le pone el nombre de la captura.
+    **Nequi y compañía** (`CANALES` en `src/lib/comprobantes`): Nequi, Daviplata, Bre-B, llaves… son ruido para
+    `patronDe` y `similares`: dicen cómo se pagó, no a quién (antes «TRANSFERENCIA NEQUI» aprendía la regla «nequi» y
+    mandaba todo a una categoría). `esGenerica` = sin patrón. Una fila genérica sin pareja pide «¿A quién?» y sugiere
+    con `sugerirContraparte` (mismo tipo, monto ±3 %, últimos 200 días, el nombre más repetido sin empate); el nombre
+    escrito va a `comercio`, el del banco a `descripcion_banco`, y se aprende la categoría por ese nombre.
+    **Registro a mano** contra pago fijo: también coincide por la misma categoría principal con monto ±15 % (antes
+    exigía la categoría exacta y «Vivienda» no reconocía el pago fijo de «Vivienda › Arriendo»; `raices`).
+
+58. Plata entre cuentas propias y pago de tarjetas (2026-12-22, rama `feat/ritmo-registro`; migración
+    `transferencias_propias`). Pagar la tarjeta o pasar del banco al Nequi propio es **transferencia**: no es gasto ni
+    ingreso. `src/lib/conciliacion/propias.ts` (puro): `esPagoTarjeta` («PAGO TC 4567», «ABONO TARJ CRED»; desde la
+    tarjeta, cualquier pago que entra menos devoluciones; «compra con la tarjeta» no), `tarjetaDelPago` (por últimos 4,
+    entidad o nombre; la única si hay una), `pareceEntrePropias` (el texto solo tiene canales, bancos, relleno o
+    nombres de cuentas y de la familia). **Cada lado tiene su huella**: `import_hash` el que sale (`account_id`),
+    `import_hash_destino` el que entra (`cuenta_destino_id`, único con él); reimportar cualquiera de los dos extractos lo
+    reconoce y una transferencia conciliada por un lado sigue libre por el otro (`libreEn`). En `emparejarExtracto`
+    (recibe `{ cuentas, nombres }`): estado `propia` (1) **otro lado ya importado** suelto: mismo monto, sentido
+    contrario, otra cuenta, ±3 días y ningún texto nombra a alguien de fuera → ese movimiento se vuelve la
+    transferencia (`unirOtroLado`, guarda las dos huellas; conserva el `import_batch_id` de su lote); (2) **por el
+    texto**, pago de tarjeta: desde el banco a la tarjeta, o en la tarjeta desde la cuenta que nombra el texto / del
+    mismo banco que la tarjeta / la única (`segura: false` si adivinó: el selector se marca). «TRANSFERENCIA NEQUI»
+    sin el otro lado **no** se asume propia (casi siempre es a otra persona): queda nuevo con `sugerida` («Fue a mi
+    Nequi»). El **pago fijo de la tarjeta** (transferencia programada) se confirma con cualquier monto ±12 días si el
+    texto es de pago entre cuentas (el monto cambia cada mes), desde el banco o desde la tarjeta. A mano
+    (transferencia) y por el asistente/WhatsApp («pagué la Visa 1.200.000»: `pagoDeTarjeta`, la cuenta leída si es la
+    tarjeta es el destino y sale de la de siempre) también confirman ese pendiente
+    (`confirmarTransferenciaPendiente`) en vez de duplicarlo. **Cuánto pagar** (`src/lib/conciliacion/tarjeta.ts`,
+    Cuentas): con `dia_corte`, por pagar = deuda al último corte − pagado desde el corte; lo comprado después va al
+    próximo extracto; vencido si pasó `dia_pago`. No conoce pago mínimo ni diferidos.
 
 ## Entorno local: problemas conocidos
 - Si el disco se llena mientras Docker descarga imágenes, pueden quedar archivos de 0 bytes en las capas

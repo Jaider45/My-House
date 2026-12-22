@@ -36,7 +36,10 @@ export async function PantallaRegistrar({ sobrePantalla }: { sobrePantalla: bool
   // Familiar: solo gastos escritos a mano (el asistente y los ingresos son de quienes editan).
   const familiar = !ctx.puedeEditar;
   const fecha = hoy();
-  const [catalogos, { data: recientes }, ia, trm] = await Promise.all([
+  // Por WhatsApp: solo si la instalación tiene número y secreto del intermediario (decisión 56).
+  const numeroWhatsapp = (process.env.NEXT_PUBLIC_WHATSAPP_NUMERO ?? "").replace(/[^0-9]/g, "");
+  const conWhatsapp = Boolean(numeroWhatsapp && process.env.MENSAJES_SECRETO);
+  const [catalogos, { data: recientes }, ia, trm, { data: contacto }] = await Promise.all([
     cargarCatalogos(ctx),
     ctx.supabase
       .from("transactions")
@@ -48,6 +51,9 @@ export async function PantallaRegistrar({ sobrePantalla }: { sobrePantalla: bool
       .limit(2000),
     familiar ? Promise.resolve(null) : iaDelHogar(ctx),
     trmDelHogar(ctx),
+    conWhatsapp
+      ? ctx.supabase.from("contactos").select("telefono, telefono_verificado, recordatorio_hora").eq("user_id", ctx.userId).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
   return (
     <VentanaRegistrar
@@ -55,6 +61,16 @@ export async function PantallaRegistrar({ sobrePantalla }: { sobrePantalla: bool
       sinCuentas={!catalogos.cuentas.length}
       iaLista={ia !== null}
       sobrePantalla={sobrePantalla}
+      whatsapp={
+        conWhatsapp
+          ? {
+              numero: numeroWhatsapp,
+              vinculado: contacto?.telefono_verificado ? contacto.telefono : null,
+              recordatorioHora: contacto?.telefono_verificado ? contacto.recordatorio_hora : null,
+              puedeUsar: ctx.puedeEditar,
+            }
+          : null
+      }
     />
   );
 }

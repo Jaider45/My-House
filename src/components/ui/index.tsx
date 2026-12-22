@@ -292,10 +292,10 @@ export function IconoMas({ tamano = 20 }: { tamano?: number }) {
   );
 }
 
-/** Acción principal de una pantalla (Nueva deuda, Agregar cuenta…): desde tablet; en celular está el botón flotante. */
+/** Acción principal de una pantalla (Nueva deuda, Agregar cuenta…), también en celular: el botón flotante siempre es «Registrar». */
 export function AccionPrincipal({ href, children, guia }: { href: string; children: ReactNode; guia?: string }) {
   return (
-    <span className="hidden md:contents">
+    <span className="contents">
       <Link href={href} scroll={false} data-guia={guia} className={clasesBoton("primario")}>
         <IconoMas />
         {children}

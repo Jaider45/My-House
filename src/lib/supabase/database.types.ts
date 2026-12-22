@@ -459,6 +459,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"codigos_whatsapp": {
+                  Row: {
+                    "expira": string,"hash": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "expira": string,"hash": string,"user_id": string
+                  }
+                  Update: {
+                    "expira"?: string,"hash"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"comisiones": {
                   Row: {
                     "base": number,"created_at": string,"estado": string,"firma": string,"hogares": number,"id": string,"mes": string,"monto": number,"pagada_en": string | null,"pct": number
@@ -495,14 +509,14 @@ isOneToOne: false
                   ]
                 },"contactos": {
                   Row: {
-                    "telefono": string | null,"updated_at": string,"user_id": string,"whatsapp": boolean,"whatsapp_desde": string | null
+                    "recordatorio_hora": number | null,"telefono": string | null,"telefono_verificado": string | null,"updated_at": string,"user_id": string,"whatsapp": boolean,"whatsapp_desde": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "telefono"?: string | null,"updated_at"?: string,"user_id"?: string,"whatsapp"?: boolean,"whatsapp_desde"?: string | null
+                    "recordatorio_hora"?: number | null,"telefono"?: string | null,"telefono_verificado"?: string | null,"updated_at"?: string,"user_id"?: string,"whatsapp"?: boolean,"whatsapp_desde"?: string | null
                   }
                   Update: {
-                    "telefono"?: string | null,"updated_at"?: string,"user_id"?: string,"whatsapp"?: boolean,"whatsapp_desde"?: string | null
+                    "recordatorio_hora"?: number | null,"telefono"?: string | null,"telefono_verificado"?: string | null,"updated_at"?: string,"user_id"?: string,"whatsapp"?: boolean,"whatsapp_desde"?: string | null
                   }
                   Relationships: [
                     
@@ -909,6 +923,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"intentos_whatsapp": {
+                  Row: {
+                    "momento": string,"telefono": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "momento"?: string,"telefono": string
+                  }
+                  Update: {
+                    "momento"?: string,"telefono"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"inversion_canal": {
                   Row: {
                     "canal": string,"mes": string,"monto": number,"updated_at": string
@@ -968,6 +996,20 @@ isOneToOne: false
       referencedRelation: "households"
       referencedColumns: ["id"]
     }
+                  ]
+                },"mensajes_entrantes": {
+                  Row: {
+                    "canal": string,"id_externo": string,"recibido": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "canal": string,"id_externo": string,"recibido"?: string
+                  }
+                  Update: {
+                    "canal"?: string,"id_externo"?: string,"recibido"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"mensajes_whatsapp": {
                   Row: {
@@ -1505,14 +1547,14 @@ isOneToOne: false
                   ]
                 },"transactions": {
                   Row: {
-                    "account_id": string,"ambito": Database["public"]['Enums']["ambito"],"category_id": string | null,"client_id": string | null,"comercio": string | null,"created_at": string,"created_by": string | null,"cuenta_destino_id": string | null,"debt_id": string | null,"estado": Database["public"]['Enums']["mov_estado"],"fecha": string,"goal_id": string | null,"household_id": string,"id": string,"import_batch_id": string | null,"import_hash": string | null,"member_id": string | null,"monto": number,"nota": string | null,"origen": Database["public"]['Enums']["mov_origen"],"recurring_rule_id": string | null,"registro_ms": number | null,"tax_tag_id": string | null,"tipo": Database["public"]['Enums']["mov_tipo"],"updated_at": string
+                    "account_id": string,"ambito": Database["public"]['Enums']["ambito"],"category_id": string | null,"client_id": string | null,"comercio": string | null,"created_at": string,"created_by": string | null,"cuenta_destino_id": string | null,"debt_id": string | null,"descripcion_banco": string | null,"estado": Database["public"]['Enums']["mov_estado"],"fecha": string,"goal_id": string | null,"household_id": string,"id": string,"import_batch_id": string | null,"import_hash": string | null,"import_hash_destino": string | null,"member_id": string | null,"monto": number,"nota": string | null,"origen": Database["public"]['Enums']["mov_origen"],"recurring_rule_id": string | null,"registro_ms": number | null,"tax_tag_id": string | null,"tipo": Database["public"]['Enums']["mov_tipo"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id": string,"ambito"?: Database["public"]['Enums']["ambito"],"category_id"?: string | null,"client_id"?: string | null,"comercio"?: string | null,"created_at"?: string,"created_by"?: string | null,"cuenta_destino_id"?: string | null,"debt_id"?: string | null,"estado"?: Database["public"]['Enums']["mov_estado"],"fecha": string,"goal_id"?: string | null,"household_id": string,"id"?: string,"import_batch_id"?: string | null,"import_hash"?: string | null,"member_id"?: string | null,"monto": number,"nota"?: string | null,"origen"?: Database["public"]['Enums']["mov_origen"],"recurring_rule_id"?: string | null,"registro_ms"?: number | null,"tax_tag_id"?: string | null,"tipo": Database["public"]['Enums']["mov_tipo"],"updated_at"?: string
+                    "account_id": string,"ambito"?: Database["public"]['Enums']["ambito"],"category_id"?: string | null,"client_id"?: string | null,"comercio"?: string | null,"created_at"?: string,"created_by"?: string | null,"cuenta_destino_id"?: string | null,"debt_id"?: string | null,"descripcion_banco"?: string | null,"estado"?: Database["public"]['Enums']["mov_estado"],"fecha": string,"goal_id"?: string | null,"household_id": string,"id"?: string,"import_batch_id"?: string | null,"import_hash"?: string | null,"import_hash_destino"?: string | null,"member_id"?: string | null,"monto": number,"nota"?: string | null,"origen"?: Database["public"]['Enums']["mov_origen"],"recurring_rule_id"?: string | null,"registro_ms"?: number | null,"tax_tag_id"?: string | null,"tipo": Database["public"]['Enums']["mov_tipo"],"updated_at"?: string
                   }
                   Update: {
-                    "account_id"?: string,"ambito"?: Database["public"]['Enums']["ambito"],"category_id"?: string | null,"client_id"?: string | null,"comercio"?: string | null,"created_at"?: string,"created_by"?: string | null,"cuenta_destino_id"?: string | null,"debt_id"?: string | null,"estado"?: Database["public"]['Enums']["mov_estado"],"fecha"?: string,"goal_id"?: string | null,"household_id"?: string,"id"?: string,"import_batch_id"?: string | null,"import_hash"?: string | null,"member_id"?: string | null,"monto"?: number,"nota"?: string | null,"origen"?: Database["public"]['Enums']["mov_origen"],"recurring_rule_id"?: string | null,"registro_ms"?: number | null,"tax_tag_id"?: string | null,"tipo"?: Database["public"]['Enums']["mov_tipo"],"updated_at"?: string
+                    "account_id"?: string,"ambito"?: Database["public"]['Enums']["ambito"],"category_id"?: string | null,"client_id"?: string | null,"comercio"?: string | null,"created_at"?: string,"created_by"?: string | null,"cuenta_destino_id"?: string | null,"debt_id"?: string | null,"descripcion_banco"?: string | null,"estado"?: Database["public"]['Enums']["mov_estado"],"fecha"?: string,"goal_id"?: string | null,"household_id"?: string,"id"?: string,"import_batch_id"?: string | null,"import_hash"?: string | null,"import_hash_destino"?: string | null,"member_id"?: string | null,"monto"?: number,"nota"?: string | null,"origen"?: Database["public"]['Enums']["mov_origen"],"recurring_rule_id"?: string | null,"registro_ms"?: number | null,"tax_tag_id"?: string | null,"tipo"?: Database["public"]['Enums']["mov_tipo"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -2252,6 +2294,9 @@ isOneToOne: false
 "crear_cobro":
 { Args: { "p_cupon"?: string,"p_hogar": string,"p_periodo": string,"p_plan": string }; Returns: Json
                            },
+"crear_codigo_whatsapp":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "crear_hogar":
 { Args: { "p_canal"?: string,"p_nombre": string,"p_nombre_miembro": string,"p_ref"?: string }; Returns: string
                            },
@@ -2260,6 +2305,9 @@ isOneToOne: false
                            },
 "custom_access_token_hook":
 { Args: { "event": Json }; Returns: Json
+                           },
+"desvincular_whatsapp":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "elegir_hogar":
 { Args: { "p_hogar": string }; Returns: undefined
@@ -2285,6 +2333,9 @@ isOneToOne: false
 "guardar_presupuesto":
 { Args: { "p_hogar": string,"p_items": Json }; Returns: undefined
                            },
+"guardar_recordatorio_whatsapp":
+{ Args: { "p_hora": number }; Returns: undefined
+                           },
 "importar_categorias":
 { Args: { "p_hogar": string,"p_items": Json }; Returns: Json
                            },
@@ -2305,6 +2356,9 @@ isOneToOne: false
                            },
 "legal_avisos_pendientes":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"mensaje_entrante_nuevo":
+{ Args: { "p_canal": string,"p_id": string }; Returns: boolean
                            },
 "mensaje_whatsapp_estado":
 { Args: { "p_error"?: string,"p_estado": string,"p_wamid": string }; Returns: undefined
@@ -2357,6 +2411,11 @@ isOneToOne: false
                            },
 "quitar_metodo_pago":
 { Args: { "p_hogar": string }; Returns: undefined
+                           },
+"recordatorios_whatsapp":
+{ Args: { "p_hora": number }; Returns: {
+              "nombre": string,"telefono": string
+            }[]
                            },
 "recuperacion_2fa_cancelar":
 { Args: { "p_token": string }; Returns: boolean
@@ -2434,6 +2493,11 @@ isOneToOne: false
 "usar_codigo_respaldo":
 { Args: { "p_codigo": string }; Returns: boolean
                            },
+"usuario_por_telefono":
+{ Args: { "p_telefono": string }; Returns: {
+              "email": string,"user_id": string
+            }[]
+                           },
 "ver_invitacion":
 { Args: { "p_token": string }; Returns: {
               "email": string,"hogar": string,"rol": Database["public"]['Enums']["rol_miembro"],"vigente": boolean
@@ -2441,6 +2505,12 @@ isOneToOne: false
                            },
 "verificar_contrasena_actual":
 { Args: { "clave": string }; Returns: boolean
+                           },
+"vincular_whatsapp":
+{ Args: { "p_codigo": string,"p_telefono": string }; Returns: string
+                           },
+"whatsapp_recordatorio":
+{ Args: { "p_hora": number,"p_telefono": string }; Returns: undefined
                            }
           }
           Enums: {

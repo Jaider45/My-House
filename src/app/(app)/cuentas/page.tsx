@@ -5,6 +5,8 @@ import { Icono, type NombreIcono } from "@/components/marca";
 import { obtenerContexto } from "@/lib/sesion";
 import { formatearCOP, porcentaje } from "@/lib/dinero";
 import { avanceDeuda } from "@/lib/deudas";
+import { formatearDia, hoy } from "@/lib/fechas";
+import { estadoTarjeta, ultimoCorte, type EstadoTarjeta, type MovTarjeta } from "@/lib/conciliacion/tarjeta";
 import { archivarCuenta } from "./acciones";
 import { BotonEliminarCuenta, FormularioCuenta, type Cuenta } from "./formulario";
 import { FormularioAccion } from "@/components/ui/formulario-accion";
@@ -48,6 +50,33 @@ async function Contenido({ searchParams }: { searchParams: Promise<Record<string
   const usado = tarjetas.reduce((s, c) => s + Math.max(0, -(saldo.get(c.id) ?? 0)), 0);
   const cupo = tarjetas.reduce((s, c) => s + (c.cupo ?? 0), 0);
   const pagoProximo = tarjetas.map((c) => c.dia_pago).filter(Boolean).sort((a, b) => a! - b!)[0];
+
+  // Cuánto hay que pagar de cada tarjeta: lo que se debía al corte menos lo pagado desde entonces (decisión 58).
+  const fecha = hoy();
+  const conCorte = tarjetas.filter((c) => c.dia_corte);
+  const desde = conCorte.map((c) => ultimoCorte(c.dia_corte!, fecha)).sort()[0];
+  const ids = conCorte.map((c) => c.id);
+  const { data: recientes } = desde
+    ? await ctx.supabase
+        .from("transactions")
+        .select("fecha, monto, tipo, account_id, cuenta_destino_id")
+        .eq("estado", "confirmado")
+        .gt("fecha", desde)
+        .or(`account_id.in.(${ids.join(",")}),cuenta_destino_id.in.(${ids.join(",")})`)
+        .limit(5000)
+    : { data: [] };
+  const extracto = new Map<string, EstadoTarjeta>();
+  for (const c of conCorte) {
+    const movs: MovTarjeta[] = (recientes ?? []).flatMap((m) =>
+      m.cuenta_destino_id === c.id
+        ? [{ fecha: m.fecha, efecto: m.monto }]
+        : m.account_id === c.id
+          ? [{ fecha: m.fecha, efecto: m.tipo === "ingreso" ? m.monto : -m.monto }]
+          : [],
+    );
+    const e = estadoTarjeta({ saldo: saldo.get(c.id) ?? 0, dia_corte: c.dia_corte, dia_pago: c.dia_pago }, movs, fecha);
+    if (e) extracto.set(c.id, e);
+  }
   const abonosPor = new Map<string, number>();
   for (const a of abonos ?? []) abonosPor.set(a.debt_id!, (abonosPor.get(a.debt_id!) ?? 0) + a.monto);
   const creditos = (deudas ?? []).map((d) => ({ ...d, ...avanceDeuda({ ...d, abonos: abonosPor.get(d.id) ?? 0 }) })).filter((d) => d.pendiente > 0);
@@ -139,9 +168,10 @@ async function Contenido({ searchParams }: { searchParams: Promise<Record<string
                       <Chip plano>{c.archivada ? "Archivada" : TIPOS[c.tipo].texto}</Chip>
                     </div>
                     <div>
-                      <span className="text-[13px] text-cuerpo">{esTarjeta ? "Usado este periodo" : c.tipo === "efectivo" ? "En la casa" : "Saldo registrado"}</span>
+                      <span className="text-[13px] text-cuerpo">{esTarjeta ? "Deuda total" : c.tipo === "efectivo" ? "En la casa" : "Saldo registrado"}</span>
                       <p className={cx("text-2xl leading-[30px] font-bold", !esTarjeta && s < 0 && "text-error-tinta")}>{formatearCOP(esTarjeta ? Math.max(0, -s) : s)}</p>
                     </div>
+                    {esTarjeta && extracto.get(c.id) && <PorPagar e={extracto.get(c.id)!} />}
                     {esTarjeta && c.cupo && (
                       <div className="flex flex-col gap-1.5">
                         <Barra porcentaje={porcentaje(-s, c.cupo)} tono="teja" />
@@ -201,3 +231,28 @@ const claseFiltro = (activo: boolean) =>
     "inline-flex h-9 shrink-0 items-center rounded-full border px-3 text-sm whitespace-nowrap",
     activo ? "border-monte bg-monte text-arena" : "border-control bg-elevada text-tinta hover:bg-mosaico",
   );
+
+/** Lo que cobra el extracto de la tarjeta y cuánto falta pagar (decisión 58). */
+function PorPagar({ e }: { e: EstadoTarjeta }) {
+  return (
+    <div className={cx("rounded-xl p-3 text-[13px]", e.vencido ? "bg-error-fondo text-error-tinta" : e.porPagar ? "bg-alerta-fondo text-alerta-tinta" : "bg-ok-fondo text-ok-tinta")}>
+      {e.porPagar ? (
+        <p>
+          <b>
+            Por pagar {formatearCOP(e.porPagar)}
+            {e.limite && (e.vencido ? ` · venció el ${formatearDia(e.limite)}` : ` antes del ${formatearDia(e.limite)}`)}
+          </b>
+        </p>
+      ) : (
+        <p>
+          <b>Al día con el extracto del corte del {formatearDia(e.corte)}</b>
+        </p>
+      )}
+      <p className="text-cuerpo">
+        Corte del {formatearDia(e.corte)}: {formatearCOP(e.facturado)}
+        {e.pagado > 0 && ` · pagado ${formatearCOP(e.pagado)}`}
+        {e.nuevas > 0 && ` · compras nuevas ${formatearCOP(e.nuevas)} (van al próximo extracto)`}
+      </p>
+    </div>
+  );
+}

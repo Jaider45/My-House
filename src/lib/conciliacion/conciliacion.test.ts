@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buscarPar, buscarRegistrado, similares, type Candidato, type Pago } from ".";
+import { buscarPar, buscarRegistrado, emparejarExtracto, similares, sugerirContraparte, type Candidato, type FilaExtracto, type Pago, type Registrado } from ".";
 
 const DEUDAS = "11111111-1111-4111-8111-111111111111";
 const MERCADO = "22222222-2222-4222-8222-222222222222";
@@ -96,5 +96,102 @@ describe("buscarRegistrado", () => {
   it("no une con movimientos de otro pago fijo ni con otro monto sin relación", () => {
     expect(buscarRegistrado(pendiente, [c({ recurring_rule_id: "otra", comercio: "Bancolombia" })])).toBeNull();
     expect(buscarRegistrado(pendiente, [c({ monto: 90_000, comercio: "Panadería" })])).toBeNull();
+  });
+});
+
+describe("familia de categorías", () => {
+  it("un arriendo registrado en «Vivienda» confirma el pago fijo de «Vivienda › Arriendo» aunque el monto cambie", () => {
+    const pendiente = c({ estado: "programado", category_id: "arriendo", raiz: "vivienda", monto: 1_200_000, fecha: "2026-11-05", comercio: "Arriendo" });
+    expect(buscarPar(p({ category_id: "vivienda", raiz: "vivienda", monto: 1_250_000, comercio: "Don Carlos" }), [pendiente], { soloPendientes: true })?.motivo).toBe("pago_fijo");
+    expect(buscarPar(p({ category_id: "mercado", raiz: "hogar", monto: 1_250_000, comercio: "Don Carlos" }), [pendiente], { soloPendientes: true })).toBeNull();
+  });
+});
+
+describe("similares con canales de pago", () => {
+  it("«Nequi» no hace parecidos a dos pagos: dice cómo se pagó, no a quién", () => {
+    expect(similares("TRANSFERENCIA NEQUI", "Nequi Juan")).toBe(false);
+    expect(similares("PAGO NEQUI JUAN PEREZ", "Juan Pérez")).toBe(true);
+  });
+});
+
+const CUENTA = "banco";
+const r = (x: Partial<Registrado>): Registrado => ({ ...c({}), account_id: CUENTA, cuenta_destino_id: null, import_hash: null, origen: "ocr", ...x });
+const fila = (x: Partial<FilaExtracto>): FilaExtracto => ({ fecha: "2026-11-11", monto: 450_000, tipo: "gasto", descripcion: "TRANSFERENCIA NEQUI", ...x });
+
+describe("emparejarExtracto", () => {
+  it("la captura de Nequi («Juan Pérez») y la fila «TRANSFERENCIA NEQUI» del banco son el mismo pago", () => {
+    const captura = r({ id: "captura", comercio: "Juan Pérez", fecha: "2026-11-10" });
+    const [x] = emparejarExtracto([fila({})], ["h"], [captura], CUENTA);
+    expect(x).toEqual({ estado: "registrado", par: { id: "captura", comercio: "Juan Pérez", fecha: "2026-11-10", monto: 450_000, programado: false } });
+  });
+
+  it("el banco asienta hasta 5 días después, no 6", () => {
+    const captura = r({ comercio: "Juan Pérez", fecha: "2026-11-05" });
+    expect(emparejarExtracto([fila({ fecha: "2026-11-10" })], ["h"], [captura], CUENTA)[0].estado).toBe("registrado");
+    expect(emparejarExtracto([fila({ fecha: "2026-11-11" })], ["h"], [captura], CUENTA)[0].estado).toBe("nuevo");
+  });
+
+  it("un nombre que contradice (Éxito vs Juan Pérez) no se une solo: pregunta", () => {
+    const captura = r({ comercio: "Juan Pérez" });
+    expect(emparejarExtracto([fila({ descripcion: "COMPRA POS EXITO CL80" })], ["h"], [captura], CUENTA)[0].estado).toBe("posible");
+  });
+
+  it("registrado en otra cuenta (eligió mal la cuenta): pregunta", () => {
+    const captura = r({ comercio: "Juan Pérez", account_id: "nequi" });
+    expect(emparejarExtracto([fila({})], ["h"], [captura], CUENTA)[0].estado).toBe("posible");
+  });
+
+  it("el pago fijo pendiente se confirma con la fila del banco aunque la descripción sea genérica", () => {
+    const arriendo = r({ id: "arriendo", estado: "programado", comercio: "Arriendo", monto: 1_200_000, fecha: "2026-11-05", origen: "recurrente" });
+    const [x] = emparejarExtracto([fila({ monto: 1_200_000, fecha: "2026-11-08" })], ["h"], [arriendo], CUENTA);
+    expect(x.estado).toBe("pago_fijo");
+    expect(x.par?.programado).toBe(true);
+  });
+
+  it("el pago de la tarjeta (transferencia registrada) es la fila de gasto del banco", () => {
+    const pagoTarjeta = r({ tipo: "transferencia", comercio: "Pago tarjeta Visa", cuenta_destino_id: "visa" });
+    expect(emparejarExtracto([fila({ descripcion: "PAGO TARJETA VISA" })], ["h"], [pagoTarjeta], CUENTA)[0].estado).toBe("registrado");
+  });
+
+  it("dos capturas de $450.000 y dos filas: cada una con la de su fecha", () => {
+    const a = r({ id: "a", comercio: "Juan", fecha: "2026-11-01" });
+    const b = r({ id: "b", comercio: "Rosa", fecha: "2026-11-09" });
+    const pares = emparejarExtracto([fila({ fecha: "2026-11-10" }), fila({ fecha: "2026-11-02" })], ["h1", "h2"], [a, b], CUENTA);
+    expect(pares.map((x) => x.par?.id)).toEqual(["b", "a"]);
+  });
+
+  it("dos capturas idénticas el mismo día para una sola fila: no adivina", () => {
+    const pares = emparejarExtracto([fila({})], ["h"], [r({ id: "a", comercio: "Juan" }), r({ id: "b", comercio: "Rosa" })], CUENTA);
+    expect(pares[0].estado).toBe("posible");
+  });
+
+  it("lo ya importado es duplicado y no se une dos veces", () => {
+    const ya = r({ import_hash: "h", origen: "importacion" });
+    expect(emparejarExtracto([fila({})], ["h"], [ya], CUENTA)[0].estado).toBe("duplicado");
+  });
+});
+
+describe("sugerirContraparte", () => {
+  const historia = [
+    { fecha: "2026-09-10", monto: 350_000, tipo: "gasto", comercio: "Doña Rosa (aseo)", category_id: "aseo" },
+    { fecha: "2026-10-10", monto: 350_000, tipo: "gasto", comercio: "doña rosa (aseo)", category_id: "aseo" },
+    { fecha: "2026-10-12", monto: 351_000, tipo: "gasto", comercio: "Transferencia Nequi", category_id: null },
+  ];
+  it("una transferencia genérica del mismo monto de siempre: «¿Es Doña Rosa?»", () => {
+    expect(sugerirContraparte(fila({ monto: 350_000 }), historia)).toEqual({ comercio: "Doña Rosa (aseo)", category_id: "aseo", veces: 2 });
+  });
+  it("no sugiere para una descripción que ya dice a quién, ni con montos distintos", () => {
+    expect(sugerirContraparte(fila({ monto: 350_000, descripcion: "PAGO ENEL" }), historia)).toBeNull();
+    expect(sugerirContraparte(fila({ monto: 90_000 }), historia)).toBeNull();
+  });
+});
+
+describe("captura que llega después del extracto", () => {
+  it("encuentra la fila genérica importada aunque el banco la asentara 4 días después", () => {
+    const importado = c({ id: "banco", comercio: "TRANSFERENCIA NEQUI", fecha: "2026-11-14" });
+    expect(buscarPar(p({ comercio: "Juan Pérez" }), [importado])?.candidato.id).toBe("banco");
+  });
+  it("con un nombre del banco que sí dice a quién, sigue la regla de ±2 días", () => {
+    expect(buscarPar(p({ comercio: "Juan Pérez" }), [c({ comercio: "COMPRA EXITO", fecha: "2026-11-14" })])).toBeNull();
   });
 });

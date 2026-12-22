@@ -62,23 +62,13 @@ const INFERIOR: Enlace[] = [
 ];
 
 /**
- * Botón flotante (celular y tablet): crea lo de la sección en la que estás, como en el diseño («Pago fijo» en Pagos
- * fijos, «Deuda» en Deudas…). Fuera de esas secciones registra un movimiento. `null` = sin botón (pantallas que ya
- * tienen su propia acción principal o en las que tapa algo).
+ * Botón flotante (celular y tablet): siempre «Registrar», en el mismo lugar en todas las pantallas, porque es el gesto
+ * que más se repite. Crear lo de cada sección (pago fijo, deuda, meta…) va en el botón del encabezado
+ * (`AccionPrincipal`), visible también en celular. `null` = sin botón (pantallas que ya tienen su propia acción
+ * principal o en las que tapa algo).
  */
-function botonFlotante(ruta: string | null, puedeEditar: boolean, puedeRegistrar = puedeEditar): { texto: string; href: string } | null {
+function botonFlotante(ruta: string | null, puedeRegistrar: boolean): { texto: string; href: string } | null {
   if (!ruta || !puedeRegistrar) return null;
-  if (!puedeEditar) return ruta === "/rapido" ? null : { texto: "Registrar", href: "/rapido" };
-  const propio: [string, string][] = [
-    ["/recurrentes", "Pago fijo"],
-    ["/deudas", "Deuda"],
-    ["/metas", "Meta"],
-    ["/presupuesto", "Presupuesto"],
-    ["/recordatorios", "Recordatorio"],
-    ["/cuentas", "Cuenta"],
-  ];
-  const seccion = propio.find(([r]) => ruta === r);
-  if (seccion) return { texto: seccion[1], href: `${seccion[0]}?nuevo=1` };
   const sin = ["/rapido", "/comprobantes", "/impuestos", "/ajustes", "/mas", "/academia", "/guias", "/ayuda", "/clientes", "/categorias"];
   if (sin.some((r) => ruta === r || ruta.startsWith(`${r}/`))) return null;
   return { texto: "Registrar", href: "/rapido" };
@@ -170,7 +160,7 @@ export function Navegacion({ extras, datos }: { extras?: Enlace[]; datos?: Datos
  */
 export function BarraNavegacion({ ruta, extras, datos }: { ruta: string | null; extras?: Enlace[]; datos?: DatosNavegacion }) {
   const grupos: Grupo[] = extras?.length ? [{ enlaces: [GRUPOS[0].enlaces[0], ...extras, ...GRUPOS[0].enlaces.slice(1)] }, ...GRUPOS.slice(1)] : GRUPOS;
-  const flotante = botonFlotante(ruta, datos?.puedeEditar ?? false, datos?.puedeRegistrar ?? datos?.puedeEditar ?? false);
+  const flotante = botonFlotante(ruta, datos?.puedeRegistrar ?? datos?.puedeEditar ?? false);
   const enMas = ruta !== null && !INFERIOR.some((e) => esActivo(ruta, e));
   return (
     <>

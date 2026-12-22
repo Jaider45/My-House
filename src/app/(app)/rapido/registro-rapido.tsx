@@ -17,6 +17,7 @@ import { camposDe, encolar, esErrorDeRed, nuevaClave } from "@/lib/cola";
 import { EVENTO_COLA } from "@/components/cola-sin-conexion";
 import { SelectorTipo } from "../movimientos/formulario";
 import { buscarSugerencia, normalizar, type Sugerencia } from "@/lib/registro/sugerencias";
+import { sumarDias } from "@/lib/fechas";
 import { esCategoriaDeudas } from "@/lib/deudas";
 import { CampoDeuda, type OpcionDeuda } from "@/components/ui/campo-deuda";
 
@@ -69,6 +70,10 @@ export function RegistroRapido({ cuentas, categorias, deudas = [], frecuentes, s
   const [monto, setMonto] = useState(0);
   const [montoInicial, setMontoInicial] = useState(0);
   const [deuda, setDeuda] = useState("");
+  // Fecha: hoy por defecto; «Ayer» y «Otro día» para ponerse al día sin ir al formulario completo.
+  const ayer = sumarDias(hoy, -1);
+  const [fecha, setFecha] = useState(hoy);
+  const [otroDia, setOtroDia] = useState(false);
 
   // Última cuenta usada en este dispositivo.
   useEffect(() => {
@@ -109,6 +114,11 @@ export function RegistroRapido({ cuentas, categorias, deudas = [], frecuentes, s
       setElegida("");
       setCambiar(false);
       setDeuda("");
+      // «Guardar y otro» conserva el día elegido: quien se pone al día suele anotar varios del mismo día.
+      if (!seguir) {
+        setFecha(hoy);
+        setOtroDia(false);
+      }
       setMonto(0);
       setMontoInicial(0);
       setReinicio((n) => n + 1);
@@ -131,6 +141,8 @@ export function RegistroRapido({ cuentas, categorias, deudas = [], frecuentes, s
   const recientes = sugerencias.filter((s) => s.tipo === tipo).slice(0, 3);
   const nombreCuenta = cuentas.find((c) => c.id === cuenta)?.nombre;
   // Las categorías se abren con «Cambiar» o si el concepto no se parece a nada registrado antes.
+  // En dólares el monto en pesos lo calcula el servidor: basta con que haya un valor.
+  const hayMonto = enDolares && trm ? Number(dolares.replace(",", ".")) > 0 : monto > 0;
   const abierto = cambiar || (!categoria && normalizar(concepto).length >= 3);
   const conDeuda = tipo === "gasto" && esCategoriaDeudas(categorias, categoria) && deudas.length > 0;
   // Elegir la deuda llena su cuota (si el monto está vacío o era la cuota de otra) y el concepto si falta.
@@ -153,10 +165,12 @@ export function RegistroRapido({ cuentas, categorias, deudas = [], frecuentes, s
       className="flex flex-col gap-4"
     >
       <input type="hidden" name="tipo" value={tipo} />
-      <input type="hidden" name="fecha" value={hoy} />
+      <input type="hidden" name="fecha" value={fecha} />
       <input type="hidden" name="account_id" value={cuenta} />
       <input type="hidden" name="category_id" value={categoria} />
       <input type="hidden" name="estado" value={pagado ? "confirmado" : "programado"} />
+      {/* Sin categoría: se guarda igual y queda en Movimientos → Por revisar. */}
+      <input type="hidden" name="revisar_despues" value={categoria ? "" : "1"} />
 
       {!soloGasto && (
         <SelectorTipo
@@ -259,7 +273,7 @@ export function RegistroRapido({ cuentas, categorias, deudas = [], frecuentes, s
           <button type="button" onClick={() => setCambiar(true)} className="font-bold text-tinta underline">
             elígela tú
           </button>
-          .
+          . Si no sabes, guárdalo así y le pones categoría después.
         </p>
       )}
 
@@ -307,6 +321,29 @@ export function RegistroRapido({ cuentas, categorias, deudas = [], frecuentes, s
 
       {conDeuda && <CampoDeuda deudas={deudas} valor={deuda} onCambio={elegirDeuda} />}
 
+      <div role="radiogroup" aria-label="¿Cuándo?" data-guia="fecha-rapida" className="flex flex-wrap items-center gap-2">
+        <span className="mr-1 text-[13px] font-semibold text-cuerpo">¿Cuándo?</span>
+        <button type="button" role="radio" aria-checked={!otroDia && fecha === hoy} onClick={() => (setFecha(hoy), setOtroDia(false))} className={chip(!otroDia && fecha === hoy)}>
+          Hoy
+        </button>
+        <button type="button" role="radio" aria-checked={!otroDia && fecha === ayer} onClick={() => (setFecha(ayer), setOtroDia(false))} className={chip(!otroDia && fecha === ayer)}>
+          Ayer
+        </button>
+        <button type="button" role="radio" aria-checked={otroDia} onClick={() => setOtroDia(true)} className={chip(otroDia)}>
+          Otro día
+        </button>
+        {otroDia && (
+          <input
+            type="date"
+            aria-label="Fecha del movimiento"
+            value={fecha}
+            max={hoy}
+            onChange={(e) => e.target.value && setFecha(e.target.value)}
+            className={`${claseControl} w-auto`}
+          />
+        )}
+      </div>
+
       {tipo === "gasto" && (
         <div role="radiogroup" aria-label="Estado" className="inline-flex gap-1 self-start rounded-[10px] bg-mosaico p-1">
           <button type="button" role="radio" aria-checked={pagado} onClick={() => setPagado(true)} className={seg(pagado)}>
@@ -337,10 +374,11 @@ export function RegistroRapido({ cuentas, categorias, deudas = [], frecuentes, s
           <kbd className="inline-flex h-[22px] items-center rounded-md border border-borde bg-pagina px-1.5 text-xs text-cuerpo">Enter</kbd> guarda
         </span>
         {/* «Guardar» va primero en el DOM: es el que usa Enter. */}
-        <BotonEnviar disabled={!categoria || !cuenta} className="order-3 min-w-[140px]">
-          Guardar
+        {/* Sin categoría también se guarda (queda en «Por revisar»): en la caja no hay tiempo de decidirla. */}
+        <BotonEnviar disabled={!cuenta || !hayMonto} className="order-3 min-w-[140px]">
+          {categoria ? "Guardar" : "Guardar sin categoría"}
         </BotonEnviar>
-        <BotonEnviar name="seguir" value="1" variante="secundario" disabled={!categoria || !cuenta} className="order-2">
+        <BotonEnviar name="seguir" value="1" variante="secundario" disabled={!cuenta || !hayMonto} className="order-2">
           Guardar y otro
         </BotonEnviar>
       </div>
