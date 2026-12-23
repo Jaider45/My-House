@@ -7,6 +7,8 @@ import { idDe, mensajeError, NO_ENCONTRADO, SOLO_LECTURA, type Estado } from "@/
 import { huellas, type FilaLeida } from "@/lib/importacion";
 import { emparejarExtracto, sugerirContraparte, type Emparejado, type Registrado } from "@/lib/conciliacion";
 import { nombreTransferencia, type CuentaPropia } from "@/lib/conciliacion/propias";
+import { planDeshacer, previoDe, type MovLote, type Union } from "@/lib/conciliacion/deshacer";
+import { sincronizarPagosTarjeta } from "@/lib/conciliacion/tarjetas-servidor";
 import type { Sugerencia } from "@/lib/categorizacion";
 import { aprenderCategorias, etiquetasPorCodigo, resolverCategorias, sugerirCategorias } from "@/lib/categorizacion/servidor";
 import { validarMovimiento } from "@/lib/ingesta";
@@ -44,6 +46,8 @@ export type Analisis = { error?: string; pares?: Emparejado[]; sugerencias?: (Su
 
 const COLUMNAS_REGISTRADO =
   "id, fecha, monto, tipo, estado, category_id, debt_id, recurring_rule_id, comercio, account_id, cuenta_destino_id, import_hash, import_hash_destino, origen";
+/** Para unir: además lo que guarda `import_uniones.previo` (decisión 59). */
+const COLUMNAS_UNIR = `${COLUMNAS_REGISTRADO}, tax_tag_id, descripcion_banco`;
 
 /**
  * Clasifica cada fila (nuevo / duplicado / posible) y sugiere categoría con las reglas del hogar, su historial y
@@ -225,8 +229,8 @@ export async function importarMovimientos(entrada: {
   let unidas: number;
   try {
     unidas =
-      (await unirConRegistrados(ctx, cuentaId, aUnir.filter(({ f }) => !f.transferir).map(({ f, hash }) => ({ ...f, unir_con: f.unir_con!, hash })))) +
-      (await unirOtroLado(ctx, cuentaId, cuentaDe, aUnir.filter(({ f }) => f.transferir).map(({ f, hash }) => ({ ...f, unir_con: f.unir_con!, transferir: f.transferir!, hash }))));
+      (await unirConRegistrados(ctx, lote.id, cuentaId, aUnir.filter(({ f }) => !f.transferir).map(({ f, hash }) => ({ ...f, unir_con: f.unir_con!, hash })))) +
+      (await unirOtroLado(ctx, lote.id, cuentaId, cuentaDe, aUnir.filter(({ f }) => f.transferir).map(({ f, hash }) => ({ ...f, unir_con: f.unir_con!, transferir: f.transferir!, hash }))));
   } catch (e) {
     await ctx.supabase.from("import_batches").delete().eq("id", lote.id);
     return { error: e instanceof Error ? e.message : "No pude unir los movimientos ya registrados." };
@@ -288,6 +292,7 @@ export async function importarMovimientos(entrada: {
           }),
         )
       : 0;
+  await sincronizarPagosTarjeta(ctx.supabase, hoy(), [ctx.hogar.id]);
 
   revalidatePath("/importar");
   revalidatePath("/movimientos");
@@ -306,15 +311,16 @@ type Ctx = Awaited<ReturnType<typeof obtenerContexto>>;
  */
 async function unirConRegistrados(
   ctx: Ctx,
+  loteId: string,
   cuentaId: string,
   filas: { unir_con: string; hash: string; fecha: string; monto: number; descripcion: string; category_id: string | null; comercio?: string | null }[],
 ): Promise<number> {
   if (!filas.length) return 0;
   const ids = [...new Set(filas.map((f) => f.unir_con))];
   if (ids.length !== filas.length) throw new Error("Dos filas del extracto apuntan al mismo movimiento registrado.");
-  const { data, error } = await ctx.supabase.from("transactions").select(COLUMNAS_REGISTRADO).in("id", ids);
+  const { data, error } = await ctx.supabase.from("transactions").select(COLUMNAS_UNIR).in("id", ids);
   if (error) throw new Error(mensajeError(error));
-  const existentes = new Map((data as Registrado[]).map((e) => [e.id, e]));
+  const existentes = new Map((data as unknown as Registrado[]).map((e) => [e.id, e]));
   let unidas = 0;
   for (const f of filas) {
     const e = existentes.get(f.unir_con);
@@ -325,19 +331,14 @@ async function unirConRegistrados(
     if ((entra ? e.import_hash_destino : e.tipo === "transferencia" ? e.import_hash : e.import_hash || e.origen === "importacion")) continue;
     // Transferencia que entra a esta cuenta (el pago de la tarjeta visto desde la tarjeta): su huella va en
     // `import_hash_destino` (decisión 58); la del banco sigue en `import_hash`.
-    const { data: hecho, error: eUnir } = await ctx.supabase
-      .from("transactions")
-      .update({
-        descripcion_banco: f.descripcion || null,
-        ...(entra ? { import_hash_destino: f.hash } : { import_hash: f.hash, account_id: cuentaId }),
-        ...(programado ? { estado: "confirmado" as const, monto: f.monto, fecha: f.fecha } : {}),
-        ...(!e.category_id && f.category_id ? { category_id: f.category_id } : {}),
-        ...(f.comercio ? { comercio: f.comercio } : {}),
-      })
-      .eq("id", e.id)
-      .select("id");
-    if (eUnir) throw new Error(mensajeError(eUnir));
-    unidas += hecho.length;
+    const cambios = {
+      descripcion_banco: f.descripcion || null,
+      ...(entra ? { import_hash_destino: f.hash } : { import_hash: f.hash, account_id: cuentaId }),
+      ...(programado ? { estado: "confirmado" as const, monto: f.monto, fecha: f.fecha } : {}),
+      ...(!e.category_id && f.category_id ? { category_id: f.category_id } : {}),
+      ...(f.comercio ? { comercio: f.comercio } : {}),
+    };
+    unidas += await aplicarUnion(ctx, loteId, e, cambios);
   }
   return unidas;
 }
@@ -349,14 +350,15 @@ async function unirConRegistrados(
  */
 async function unirOtroLado(
   ctx: Ctx,
+  loteId: string,
   cuentaId: string,
   cuentaDe: Map<string, CuentaPropia>,
   filas: { unir_con: string; transferir: string; hash: string; tipo: "gasto" | "ingreso"; monto: number; descripcion: string; comercio?: string | null }[],
 ): Promise<number> {
   if (!filas.length) return 0;
-  const { data, error } = await ctx.supabase.from("transactions").select(COLUMNAS_REGISTRADO).in("id", filas.map((f) => f.unir_con));
+  const { data, error } = await ctx.supabase.from("transactions").select(COLUMNAS_UNIR).in("id", filas.map((f) => f.unir_con));
   if (error) throw new Error(mensajeError(error));
-  const existentes = new Map((data as Registrado[]).map((e) => [e.id, e]));
+  const existentes = new Map((data as unknown as Registrado[]).map((e) => [e.id, e]));
   let unidas = 0;
   for (const f of filas) {
     const e = existentes.get(f.unir_con);
@@ -364,24 +366,35 @@ async function unirOtroLado(
     if (!e || e.tipo === "transferencia" || e.tipo === f.tipo || e.account_id !== f.transferir || e.monto !== f.monto) continue;
     const sale = f.tipo === "gasto"; // sale de esta cuenta hacia la del movimiento existente
     const destino = cuentaDe.get(sale ? f.transferir : cuentaId)!;
-    const { data: hecho, error: eUnir } = await ctx.supabase
-      .from("transactions")
-      .update({
-        tipo: "transferencia",
-        category_id: null,
-        debt_id: null,
-        tax_tag_id: null,
-        comercio: f.comercio || nombreTransferencia(destino),
-        ...(sale
-          ? { account_id: cuentaId, cuenta_destino_id: f.transferir, import_hash: f.hash, import_hash_destino: e.import_hash, descripcion_banco: f.descripcion || null }
-          : { cuenta_destino_id: cuentaId, import_hash_destino: f.hash }),
-      })
-      .eq("id", e.id)
-      .select("id");
-    if (eUnir) throw new Error(mensajeError(eUnir));
-    unidas += hecho.length;
+    const cambios = {
+      tipo: "transferencia" as const,
+      category_id: null,
+      debt_id: null,
+      tax_tag_id: null,
+      comercio: f.comercio || nombreTransferencia(destino),
+      ...(sale
+        ? { account_id: cuentaId, cuenta_destino_id: f.transferir, import_hash: f.hash, import_hash_destino: e.import_hash, descripcion_banco: f.descripcion || null }
+        : { cuenta_destino_id: cuentaId, import_hash_destino: f.hash }),
+    };
+    unidas += await aplicarUnion(ctx, loteId, e, cambios);
   }
   return unidas;
+}
+
+/**
+ * Cambia un movimiento que el lote no creó y guarda en `import_uniones` lo que tenía antes en esas columnas, para
+ * que deshacer el lote lo devuelva (decisión 59). Primero la unión: si el cambio falla, se borra.
+ */
+async function aplicarUnion(ctx: Ctx, loteId: string, e: Registrado, cambios: Record<string, unknown>): Promise<number> {
+  const previo = previoDe(e as unknown as Record<string, unknown>, cambios);
+  const { error: eU } = await ctx.supabase
+    .from("import_uniones")
+    .upsert({ lote_id: loteId, transaction_id: e.id, household_id: ctx.hogar.id, previo: previo as never }, { onConflict: "lote_id,transaction_id" });
+  if (eU) throw new Error(mensajeError(eU));
+  const { data: hecho, error } = await ctx.supabase.from("transactions").update(cambios as never).eq("id", e.id).select("id");
+  if (error || !hecho.length) await ctx.supabase.from("import_uniones").delete().eq("lote_id", loteId).eq("transaction_id", e.id);
+  if (error) throw new Error(mensajeError(error));
+  return hecho.length;
 }
 
 export async function deshacerLote(_: Estado, datos: FormData): Promise<Estado> {
@@ -389,7 +402,16 @@ export async function deshacerLote(_: Estado, datos: FormData): Promise<Estado> 
   if (!ctx.puedeEditar) return { error: SOLO_LECTURA };
   const id = idDe(datos);
   if (!id) return { error: NO_ENCONTRADO };
-  // Borrar el lote borra en cascada sus movimientos. El PDF del extracto (si lo hay) se borra del bucket.
+  // Antes de borrar: lo que el lote unió vuelve a como estaba, y lo que creó pero otro extracto ya concilió se queda
+  // con el otro lado (decisión 59). Después, borrar el lote borra en cascada lo demás que creó.
+  const plan = await planDeLote(ctx, id);
+  if ("error" in plan) return { error: plan.error };
+  for (const c of plan.cambios) {
+    const { error: eC } = await ctx.supabase.from("transactions").update(c.cambios as never).eq("id", c.id);
+    if (eC) return { error: mensajeError(eC) };
+  }
+  for (const u of plan.unionesBorrar) await ctx.supabase.from("import_uniones").delete().eq("lote_id", u.lote_id).eq("transaction_id", u.transaction_id);
+  // El PDF del extracto (si lo hay) se borra del bucket.
   const { data, error } = await ctx.supabase.from("import_batches").delete().eq("id", id).select("id, archivo_ruta");
   if (error) return { error: mensajeError(error) };
   if (!data.length) return { error: NO_ENCONTRADO };
@@ -405,7 +427,37 @@ export async function deshacerLote(_: Estado, datos: FormData): Promise<Estado> 
   revalidatePath("/importar");
   revalidatePath("/movimientos");
   revalidatePath("/");
-  return { ok: "Importación deshecha." };
+  await sincronizarPagosTarjeta(ctx.supabase, hoy(), [ctx.hogar.id]);
+  revalidatePath("/cuentas");
+  revalidatePath("/recurrentes");
+  return { ok: plan.cambios.length ? "Importación deshecha. Lo que concilió otro extracto se conservó." : "Importación deshecha." };
+}
+
+/** Lo que creó el lote (de a 1000) y las uniones que lo tocan: lo que necesita `planDeshacer`. */
+async function planDeLote(ctx: Ctx, lote: string): Promise<ReturnType<typeof planDeshacer> | { error: string }> {
+  const creados: MovLote[] = [];
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await ctx.supabase
+      .from("transactions")
+      .select("id, tipo, account_id, cuenta_destino_id, import_hash, import_hash_destino, import_batch_id, comercio, descripcion_banco")
+      .eq("import_batch_id", lote)
+      .order("id")
+      .range(desde, desde + 999);
+    if (error) return { error: mensajeError(error) };
+    creados.push(...(data as MovLote[]));
+    if (data.length < 1000) break;
+  }
+  const propias = await ctx.supabase.from("import_uniones").select("lote_id, transaction_id, previo").eq("lote_id", lote);
+  if (propias.error) return { error: mensajeError(propias.error) };
+  const uniones = [...(propias.data as Union[])];
+  // Uniones de otros lotes sobre lo que creó este (de a 200 ids: la URL de PostgREST tiene límite).
+  const ids = creados.filter((m) => m.tipo === "transferencia").map((m) => m.id);
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await ctx.supabase.from("import_uniones").select("lote_id, transaction_id, previo").in("transaction_id", ids.slice(i, i + 200)).neq("lote_id", lote);
+    if (error) return { error: mensajeError(error) };
+    uniones.push(...(data as Union[]));
+  }
+  return planDeshacer(lote, creados, uniones);
 }
 
 /**

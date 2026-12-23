@@ -41,6 +41,8 @@ export const esquemaMovimiento = z
     estado: z.enum(["confirmado", "programado"]).default("confirmado"),
     ambito: z.enum(["personal", "negocio"]).default("personal"),
     origen: z.enum(ORIGENES).default("manual"),
+    /** Compra a cuotas con tarjeta de crédito (decisión 59): solo cambia cuánto cobra cada extracto. */
+    cuotas: z.coerce.number().int().min(1, "Las cuotas van de 1 a 48.").max(48, "Las cuotas van de 1 a 48.").default(1),
     /** Registro rápido sin categoría: entra a «Por revisar» y se categoriza después. No es una columna. */
     revisar_despues: z.boolean().default(false),
   })
@@ -55,7 +57,9 @@ export const esquemaMovimiento = z
   })
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- revisar_despues solo decide la validación
   .transform(({ revisar_despues, ...m }) =>
-    m.tipo === "transferencia" ? { ...m, category_id: null, debt_id: null } : { ...m, cuenta_destino_id: null, debt_id: m.tipo === "gasto" ? m.debt_id : null },
+    m.tipo === "transferencia"
+      ? { ...m, category_id: null, debt_id: null, cuotas: 1 }
+      : { ...m, cuenta_destino_id: null, debt_id: m.tipo === "gasto" ? m.debt_id : null, cuotas: m.tipo === "gasto" ? m.cuotas : 1 },
   );
 
 export type EntradaMovimiento = z.input<typeof esquemaMovimiento>;
@@ -88,5 +92,6 @@ export function movimientoDesdeFormulario(datos: FormData) {
     // Registrar → «Lo pago después»: queda pendiente (programado) hasta que se marque como pagado.
     estado: (v("estado") || undefined) as EntradaMovimiento["estado"],
     revisar_despues: v("revisar_despues") === "1",
+    cuotas: v("cuotas") || undefined,
   });
 }

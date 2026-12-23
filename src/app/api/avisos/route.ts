@@ -1,4 +1,5 @@
 import { after, NextResponse, type NextRequest } from "next/server";
+import { sincronizarPagosTarjeta } from "@/lib/conciliacion/tarjetas-servidor";
 import { DIAS_ANTES_PAGO_FIJO, DIAS_PLAZO_DIAN, planificarAvisos, type Aviso, type DatosHogar } from "@/lib/avisos";
 import { enviarCorreo, sitio } from "@/lib/correo/enviar";
 import { hoy as hoyBogota, sumarDias } from "@/lib/fechas";
@@ -67,6 +68,8 @@ export async function GET(request: NextRequest) {
   const hayMas = pagina.length > HOGARES_POR_PAGINA;
   const hogares = pagina.slice(0, HOGARES_POR_PAGINA);
   const ids = hogares.map((h) => h.id);
+  // El pago fijo de cada tarjeta toma lo que cobra su extracto (decisión 59) antes de avisar los pagos del día.
+  await sincronizarPagosTarjeta(db, hoy, ids);
 
   // Adultos que escriben (admin/editor), recordatorios por correo y pagos vencidos ayer: solo de esta página.
   // Fechas para declarar el año anterior que caen en 60, 30 o 7 días: solo esas terminaciones de cédula importan hoy.

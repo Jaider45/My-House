@@ -4,6 +4,7 @@ import { formatearCOP } from "@/lib/dinero";
 import { hoy } from "@/lib/fechas";
 import { aplicarPar, conciliar, confirmarTransferenciaPendiente } from "@/lib/conciliacion/servidor";
 import { nombreTransferencia, pagoDeTarjeta, type CuentaPropia } from "@/lib/conciliacion/propias";
+import { sincronizarPagosTarjeta } from "@/lib/conciliacion/tarjetas-servidor";
 import { entornoIa, IaNoConfigurada, leerComprobante, type UsoIa } from "@/lib/ia";
 import { archivoParaIa, type Almacen, type ArchivoSubido } from "@/lib/almacenamiento";
 import { registrarError } from "@/lib/registro-tecnico";
@@ -70,6 +71,7 @@ export async function registrar(ctx: Ctx, d: Extract<Decision, { accion: "regist
     .single();
   if (error) throw new Error(mensajeError(error));
   if (archivoPath) await ctx.supabase.from("attachments").insert({ household_id: ctx.hogar.id, transaction_id: data.id, archivo_path: archivoPath, tipo: "factura" });
+  await sincronizarPagosTarjeta(ctx.supabase, hoy(), [ctx.hogar.id]);
   return data.id;
 }
 
@@ -99,6 +101,7 @@ async function registrarPagoTarjeta(ctx: Ctx, d: Extract<Decision, { accion: "re
     id = data.id;
   }
   if (archivoPath) await ctx.supabase.from("attachments").insert({ household_id: ctx.hogar.id, transaction_id: id, archivo_path: archivoPath, tipo: "factura" });
+  await sincronizarPagosTarjeta(ctx.supabase, hoy(), [ctx.hogar.id]);
   return {
     id,
     texto: pendiente?.texto ?? `Pago de ${p.tarjeta.nombre}: ${formatearCOP(d.monto!)} registrado como transferencia (no cuenta como gasto: las compras ya contaron).`,

@@ -8,12 +8,13 @@ import { dolaresAPesos, formatearTrm } from "@/lib/trm";
 import { idDe, mensajeError, NO_ENCONTRADO, SOLO_LECTURA, type Estado } from "@/lib/acciones";
 import { movimientoDesdeFormulario } from "@/lib/ingesta";
 import { formatearCOP } from "@/lib/dinero";
-import { mesDe } from "@/lib/fechas";
+import { hoy, mesDe } from "@/lib/fechas";
 import { restoDelPresupuesto } from "@/lib/presupuesto/servidor";
 import { z } from "zod";
 import { aplicarPar, conciliar, confirmarPendiente, confirmarTransferenciaPendiente } from "@/lib/conciliacion/servidor";
 import type { Movimiento } from "@/lib/ingesta";
 import { aprenderCategorias } from "@/lib/categorizacion/servidor";
+import { sincronizarPagosTarjeta } from "@/lib/conciliacion/tarjetas-servidor";
 
 type Ctx = Awaited<ReturnType<typeof obtenerContexto>>;
 
@@ -35,7 +36,9 @@ async function confirmarSiEsPendiente(ctx: Ctx, m: Movimiento, client_id: string
   return r.texto;
 }
 
-function refrescar() {
+/** Tras guardar: el pago fijo de las tarjetas sigue al extracto (decisión 59), y se vacía la caché. */
+async function refrescar(ctx?: Ctx) {
+  if (ctx?.puedeEditar) await sincronizarPagosTarjeta(ctx.supabase, hoy(), [ctx.hogar.id]);
   revalidatePath("/movimientos");
   revalidatePath("/");
   revalidatePath("/cuentas");
@@ -65,6 +68,7 @@ export async function guardarMovimiento(_: Estado, datos: FormData): Promise<Est
     comercio: m.comercio,
     nota: m.nota,
     ambito: m.ambito,
+    cuotas: m.cuotas,
     estado: "confirmado" as const,
   };
   let confirmado: string | null = null;
@@ -95,7 +99,7 @@ export async function guardarMovimiento(_: Estado, datos: FormData): Promise<Est
   if (id && m.comercio && m.category_id && m.tipo !== "transferencia") {
     await aprenderCategorias(ctx, [{ descripcion: m.comercio, category_id: m.category_id }]);
   }
-  refrescar();
+  await refrescar(ctx);
   redirect(`/movimientos?mes=${mesDe(r.movimiento.fecha)}`);
 }
 
@@ -128,7 +132,7 @@ export async function registrarRapido(_: Estado, datos: FormData): Promise<Estad
   try {
     const texto = await confirmarSiEsPendiente(ctx, r.movimiento, client_id);
     if (texto) {
-      refrescar();
+      await refrescar(ctx);
       return { ok: texto };
     }
   } catch (e) {
@@ -141,7 +145,7 @@ export async function registrarRapido(_: Estado, datos: FormData): Promise<Estad
   const listo = `${r.movimiento.tipo === "ingreso" ? "Ingreso" : "Gasto"} de ${formatearCOP(r.movimiento.monto)} guardado.`;
   if (error?.code === "23505" && client_id && error.message.includes("transactions_client_id_unico")) return { ok: listo };
   if (error) return { error: mensajeError(error) };
-  refrescar();
+  await refrescar(ctx);
   if (sinCategoria) return { ok: `${listo} Quedó en «Por revisar» para ponerle categoría después.` };
   const resto = r.movimiento.tipo === "gasto" && r.movimiento.estado === "confirmado" ? await restoDelPresupuesto(ctx, r.movimiento) : null;
   return { ok: resto ? `${listo} ${resto}` : listo };
@@ -156,7 +160,7 @@ export async function eliminarMovimiento(_: Estado, datos: FormData): Promise<Es
   const { data, error } = await ctx.supabase.from("transactions").delete().eq("id", id).select("fecha").maybeSingle();
   if (error) return { error: mensajeError(error) };
   if (!data) return { error: NO_ENCONTRADO };
-  refrescar();
+  await refrescar(ctx);
   redirect(`/movimientos?mes=${mesDe(data.fecha)}`);
 }
 
@@ -168,7 +172,7 @@ export async function confirmarMovimiento(_: Estado, datos: FormData): Promise<E
   try {
     const r = await confirmarPendiente(ctx, id);
     if (!r.ok) return { error: NO_ENCONTRADO };
-    refrescar();
+    await refrescar(ctx);
     return { ok: r.texto };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "No pude confirmarlo." };

@@ -6,7 +6,8 @@ import { obtenerContexto } from "@/lib/sesion";
 import { formatearCOP, porcentaje } from "@/lib/dinero";
 import { avanceDeuda } from "@/lib/deudas";
 import { formatearDia, hoy } from "@/lib/fechas";
-import { estadoTarjeta, ultimoCorte, type EstadoTarjeta, type MovTarjeta } from "@/lib/conciliacion/tarjeta";
+import type { EstadoTarjeta } from "@/lib/conciliacion/tarjeta";
+import { estadosDeTarjetas } from "@/lib/conciliacion/tarjetas-servidor";
 import { archivarCuenta } from "./acciones";
 import { BotonEliminarCuenta, FormularioCuenta, type Cuenta } from "./formulario";
 import { FormularioAccion } from "@/components/ui/formulario-accion";
@@ -53,30 +54,7 @@ async function Contenido({ searchParams }: { searchParams: Promise<Record<string
 
   // Cuánto hay que pagar de cada tarjeta: lo que se debía al corte menos lo pagado desde entonces (decisión 58).
   const fecha = hoy();
-  const conCorte = tarjetas.filter((c) => c.dia_corte);
-  const desde = conCorte.map((c) => ultimoCorte(c.dia_corte!, fecha)).sort()[0];
-  const ids = conCorte.map((c) => c.id);
-  const { data: recientes } = desde
-    ? await ctx.supabase
-        .from("transactions")
-        .select("fecha, monto, tipo, account_id, cuenta_destino_id")
-        .eq("estado", "confirmado")
-        .gt("fecha", desde)
-        .or(`account_id.in.(${ids.join(",")}),cuenta_destino_id.in.(${ids.join(",")})`)
-        .limit(5000)
-    : { data: [] };
-  const extracto = new Map<string, EstadoTarjeta>();
-  for (const c of conCorte) {
-    const movs: MovTarjeta[] = (recientes ?? []).flatMap((m) =>
-      m.cuenta_destino_id === c.id
-        ? [{ fecha: m.fecha, efecto: m.monto }]
-        : m.account_id === c.id
-          ? [{ fecha: m.fecha, efecto: m.tipo === "ingreso" ? m.monto : -m.monto }]
-          : [],
-    );
-    const e = estadoTarjeta({ saldo: saldo.get(c.id) ?? 0, dia_corte: c.dia_corte, dia_pago: c.dia_pago }, movs, fecha);
-    if (e) extracto.set(c.id, e);
-  }
+  const extracto = await estadosDeTarjetas(ctx.supabase, tarjetas, saldo, fecha);
   const abonosPor = new Map<string, number>();
   for (const a of abonos ?? []) abonosPor.set(a.debt_id!, (abonosPor.get(a.debt_id!) ?? 0) + a.monto);
   const creditos = (deudas ?? []).map((d) => ({ ...d, ...avanceDeuda({ ...d, abonos: abonosPor.get(d.id) ?? 0 }) })).filter((d) => d.pendiente > 0);
@@ -252,6 +230,7 @@ function PorPagar({ e }: { e: EstadoTarjeta }) {
         Corte del {formatearDia(e.corte)}: {formatearCOP(e.facturado)}
         {e.pagado > 0 && ` · pagado ${formatearCOP(e.pagado)}`}
         {e.nuevas > 0 && ` · compras nuevas ${formatearCOP(e.nuevas)} (van al próximo extracto)`}
+        {e.diferido > 0 && ` · a cuotas sin facturar ${formatearCOP(e.diferido)}`}
       </p>
     </div>
   );

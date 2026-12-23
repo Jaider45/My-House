@@ -2,6 +2,7 @@ import { ipPermitida } from "@/lib/consola/ips";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { esRutaPublica } from "@/lib/rutas";
+import { APP_URL, HOST_APP, SITIO_URL, dominiosSeparados, esHostSitio } from "@/lib/dominios";
 import { COOKIE_ACTIVIDAD, COOKIE_CONFIABLE, HORAS_CONFIABLE, MINUTOS_INACTIVIDAD, opcionesCookieActividad, type ClaimStaff } from "@/lib/consola/permisos";
 
 /**
@@ -18,6 +19,8 @@ export async function proxy(request: NextRequest) {
       return NextResponse.rewrite(new URL("/mantenimiento", request.url), { status: 503, headers: { "retry-after": "600" } });
     }
   }
+  const porDominio = separarDominios(request);
+  if (porDominio) return porDominio;
   let respuesta = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -110,6 +113,42 @@ export async function proxy(request: NextRequest) {
   return respuesta;
 }
 
+/** Páginas del dominio principal además de la landing: las legales y lo que el proxy reescribe a /sitio. */
+const DEL_SITIO = new Set(["/terminos", "/privacidad"]);
+
+/**
+ * Dos dominios (decisión 60): myhousecol.co (y www) es la landing; app.myhousecol.co, la app. En el principal:
+ * «/» muestra la landing (o manda a la app si hay sesión: así las apps instaladas antes en www siguen abriendo la
+ * app), robots y sitemap propios, sin manifest (no se instala), y cualquier pantalla de la app redirige a la misma
+ * ruta en el subdominio (enlaces de correos viejos). Las API responden en cualquier dominio: los webhooks no siguen
+ * redirecciones. Sin dominios separados (local) no hace nada y la landing está en /sitio.
+ */
+function separarDominios(request: NextRequest): NextResponse | null {
+  const host = request.headers.get("host");
+  const ruta = request.nextUrl.pathname;
+  if (!dominiosSeparados()) return ruta === "/robots.txt" || ruta === "/manifest.webmanifest" ? NextResponse.next() : null;
+  if (ruta.startsWith("/api/")) return null;
+  if (!esHostSitio(host)) {
+    if (host !== HOST_APP) return null;
+    // En la app: lo del sitio se ve en el dominio principal; robots y manifest son los de la app.
+    if (ruta === "/sitio" || ruta.startsWith("/sitio/")) return NextResponse.redirect(`${SITIO_URL}${ruta.slice("/sitio".length) || "/"}`, 308);
+    if (ruta === "/robots.txt" || ruta === "/manifest.webmanifest") return NextResponse.next();
+    return null;
+  }
+  const conSesion = request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+  const esWww = host!.startsWith("www.");
+  if (ruta === "/") {
+    if (conSesion) return NextResponse.redirect(`${APP_URL}/`, 307);
+    if (esWww) return NextResponse.redirect(`${SITIO_URL}/${request.nextUrl.search}`, 308);
+    return NextResponse.rewrite(new URL(`/sitio${request.nextUrl.search}`, request.url));
+  }
+  if (ruta === "/robots.txt" || ruta === "/sitemap.xml") return NextResponse.rewrite(new URL(`/sitio${ruta}`, request.url));
+  if (ruta === "/manifest.webmanifest") return new NextResponse(null, { status: 404 });
+  if (ruta === "/sitio" || ruta.startsWith("/sitio/")) return NextResponse.redirect(`${SITIO_URL}${ruta.slice("/sitio".length) || "/"}`, 308);
+  if (DEL_SITIO.has(ruta) || ruta.startsWith("/legal/")) return esWww ? NextResponse.redirect(`${SITIO_URL}${ruta}${request.nextUrl.search}`, 308) : null;
+  return NextResponse.redirect(`${APP_URL}${ruta}${request.nextUrl.search}`, 308);
+}
+
 type Claims = { staff?: ClaimStaff; aal?: string; mfa_activa?: boolean };
 
 /** Última visita a la app (cierre de sesión por inactividad de Ajustes de la plataforma → Límites). */
@@ -187,5 +226,6 @@ async function consola(request: NextRequest, respuesta: NextResponse, redirigir:
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|robots.txt|sw.js|iconos/|.*\.(?:png|svg|ico|webp)$).*)"],
+  // robots.txt y manifest.webmanifest pasan por el proxy: en el dominio principal son otros (separarDominios).
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|sw.js|iconos/|.*\\.(?:png|svg|ico|webp)$).*)"],
 };

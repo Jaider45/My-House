@@ -220,6 +220,28 @@ con 1 GB en el plan gratuito). El navegador sube directo al bucket con URLs firm
 
 Costo de R2: 10 GB y las descargas gratis; luego unos US$0,015 por GB al mes.
 
+### 2.4 Dos dominios: landing y app (decisión 60)
+
+`myhousecol.co` muestra la landing (para buscadores y pauta) y la app vive en `app.myhousecol.co`. Es el mismo
+proyecto de Vercel: el proxy decide por el dominio.
+
+1. **Vercel → Settings → Domains**: agrega `app.myhousecol.co` (en el DNS, un `CNAME app → cname.vercel-dns.com`).
+   `myhousecol.co` y `www.myhousecol.co` quedan en el proyecto **sin** redirección de Vercel (el proxy manda `www`
+   al apex y conserva la sesión de quienes tenían la app instalada en `www`).
+2. **Variables (Production)**: `NEXT_PUBLIC_SITE_URL=https://app.myhousecol.co` y
+   `NEXT_PUBLIC_SITIO_URL=https://myhousecol.co`. Son `NEXT_PUBLIC`: aplican desde el siguiente build.
+3. **Supabase → Authentication → URL Configuration**: *Site URL* `https://app.myhousecol.co`; en *Redirect URLs*
+   `https://app.myhousecol.co/**` (deja las de `www` unos días, por los correos que ya salieron).
+4. **Turnstile**: agrega `app.myhousecol.co` a los dominios del widget si no lo cubre `myhousecol.co`.
+5. **Google** (si está activo): *Authorized JavaScript origins* `https://app.myhousecol.co`.
+6. **R2**: Consola → Integraciones → Archivos → volver a conectar (pone el CORS para el dominio nuevo).
+7. **Wompi**: la URL de eventos puede quedar en `www`/apex (las `/api` responden en cualquier dominio); lo limpio es
+   `https://app.myhousecol.co/api/pagos/wompi`.
+8. **Better Stack**: los monitores siguen respondiendo; cámbialos a `app.myhousecol.co` cuando quieras.
+
+Las cookies de sesión son por dominio: cada persona vuelve a entrar una vez. Quien instaló la app desde `www` la
+abre y llega a la app (tiene sesión), pero conviene reinstalarla desde `app.myhousecol.co`.
+
 ## 3. Primer uso
 
 **Consola del equipo (`/consola`).** Para entrar tú primero, crea tu cuenta en `/registro` y dale el rol de superadmin

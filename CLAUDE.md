@@ -120,7 +120,8 @@ sección Admin SaaS del lienzo «My House — Pantallas webapp», `project/Admin
     el encabezado y se recuerda el mapeo por cuenta. Huella = sha256(cuenta|fecha|tipo|monto|descripción
     normalizada|n-ésima repetición en el archivo), recalculada en el servidor. Lo ya registrado se une en vez de
     duplicarse (ver 57). Lo importado puede quedar sin
-    categoría; se sugiere la de comercios ya categorizados. Deshacer = borrar el lote (cascada).
+    categoría; se sugiere la de comercios ya categorizados. Deshacer = borrar el lote (cascada), sin perder lo que
+    concilió otro extracto (ver 59).
     Extractos de ejemplo: `node scripts/generar-extractos.mjs` → `docs/ejemplos/`.
 21. Diseño visual: sistema "My House" (lienzo de pantallas en claude.ai). Tokens en `src/app/globals.css` (`@theme`:
     `monte`, `teja`, `arena`, `pagina`, `elevada`, `tinta`, `cuerpo`, `tenue`, `ok/alerta/error` + `-fondo`/`-tinta`),
@@ -230,8 +231,8 @@ sección Admin SaaS del lienzo «My House — Pantallas webapp», `project/Admin
     `after()` (máx. 30 vueltas); es idempotente. El secreto se compara con `timingSafeEqual`.
     Falta: el reporte para el contador (solo diseño) y WhatsApp/notificaciones.
 31. Seguridad web (docs/mejoras.md): CSP fija en `next.config.ts` **sin nonce** (rompería el prerender parcial), en
-    `Report-Only` hasta poner `CSP_MODO=activa`. `robots.ts` + `metadata.robots` noindex (app privada; `robots.txt`
-    excluido del proxy). `global-error.tsx` con estilos en línea, sin `PaginaEstado` ni `marca.tsx`.
+    `Report-Only` hasta poner `CSP_MODO=activa`. `robots.ts` + `metadata.robots` noindex (app privada; la landing del dominio
+    principal sí se indexa, ver 60). `global-error.tsx` con estilos en línea, sin `PaginaEstado` ni `marca.tsx`.
     `papaparse` se carga con `import()` al acercarse al selector de archivo (`/importar` pesa ~19 KB menos).
     `globals.css` excluye `.claude/` de Tailwind (`@source not`): un enlace a skills fuera del proyecto rompía el build.
 32. JS del navegador (skill `vercel-react-best-practices`, docs/MEJORAS.md 11–15): un componente `"use client"` solo
@@ -585,7 +586,33 @@ sección Admin SaaS del lienzo «My House — Pantallas webapp», `project/Admin
     tarjeta es el destino y sale de la de siempre) también confirman ese pendiente
     (`confirmarTransferenciaPendiente`) en vez de duplicarlo. **Cuánto pagar** (`src/lib/conciliacion/tarjeta.ts`,
     Cuentas): con `dia_corte`, por pagar = deuda al último corte − pagado desde el corte; lo comprado después va al
-    próximo extracto; vencido si pasó `dia_pago`. No conoce pago mínimo ni diferidos.
+    próximo extracto; vencido si pasó `dia_pago`. No conoce pago mínimo (diferidos: ver 59).
+
+59. Deshacer sin perder el otro lado, pago fijo de la tarjeta = extracto y compras a cuotas (2026-12-23, migración
+    `deshacer_y_cuotas`). **Deshacer**: `import_uniones (lote_id, transaction_id, previo)` guarda, por cada movimiento
+    que un lote cambió sin crearlo (`unirConRegistrados`, `unirOtroLado` → `aplicarUnion`), los valores previos de las
+    columnas que cambió (`previoDe`, solo `COLUMNAS_UNION`). `deshacerLote` arma `planDeshacer`
+    (`src/lib/conciliacion/deshacer.ts`, puro): lo que unió el lote vuelve a `previo` (un pago fijo vuelve a programado);
+    lo que creó y otro lote M concilió después pasa a M (`import_batch_id`) y pierde solo el lado del lote (si M lo había
+    vuelto transferencia, vuelve al gasto o ingreso que M leyó); el resto se borra en cascada con el lote. **Pago fijo
+    de la tarjeta**: `sincronizarPagosTarjeta` (`tarjetas-servidor.ts`) pone en la transferencia programada del periodo
+    (después del corte y hasta 10 días tras el límite) el «por pagar» del extracto, si es > 0. Corre tras guardar
+    movimientos, importar, deshacer, comprobantes/WhatsApp y en `/api/avisos` (service_role, por página de hogares)
+    antes de avisar. **Cuotas**: `transactions.cuotas` (1–48; el formulario lo muestra en gastos de una tarjeta). El
+    gasto cuenta completo el día de la compra (decisión 9); `estadoTarjeta` resta de lo facturado el capital de compras a
+    cuotas que aún no cobra ningún extracto (`porFacturar`: cuota k en el k-ésimo corte desde `corteDe(compra)`, la
+    última absorbe el redondeo) y lo muestra como «a cuotas sin facturar». Sin intereses ni pago mínimo.
+
+60. Dos dominios (2026-12-23): **myhousecol.co** = landing (`src/app/sitio`, estática, indexable, JSON-LD, robots y
+    sitemap propios en `/sitio/robots.txt` y `/sitio/sitemap.xml`) y **app.myhousecol.co** = la app
+    (`NEXT_PUBLIC_SITE_URL`). `NEXT_PUBLIC_SITIO_URL` activa la separación (`src/lib/dominios.ts`); sin ella (local)
+    la landing está en `/sitio`. `separarDominios` en `src/proxy.ts`, antes de la sesión: `/api/*` responde en
+    cualquier dominio (webhooks no siguen redirecciones); en el principal «/» reescribe a `/sitio` o, con cookie de
+    sesión `sb-*-auth-token` (apps instaladas en www), va a la app; `www` → apex; `/terminos`, `/privacidad`, `/legal/*`
+    se sirven ahí; `/manifest.webmanifest` 404 (la landing no se instala; tampoco registra el SW) y cualquier otra ruta
+    308 a la misma en la app (enlaces de correos viejos). En la app, `/sitio*` va al principal. robots.txt y el
+    manifest ya no se excluyen del matcher del proxy. Las cookies de sesión son por host: al cambiar de dominio hay que
+    volver a entrar una vez.
 
 ## Entorno local: problemas conocidos
 - Si el disco se llena mientras Docker descarga imágenes, pueden quedar archivos de 0 bytes en las capas

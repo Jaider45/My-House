@@ -164,7 +164,7 @@ describe("estadoTarjeta", () => {
       ],
       "2026-12-22",
     );
-    expect(e).toEqual({ corte: "2026-12-15", limite: "2026-12-30", facturado: 1_400_000, pagado: 200_000, porPagar: 1_200_000, nuevas: 300_000, vencido: false });
+    expect(e).toEqual({ corte: "2026-12-15", limite: "2026-12-30", facturado: 1_400_000, pagado: 200_000, porPagar: 1_200_000, nuevas: 300_000, diferido: 0, vencido: false });
   });
 
   it("al día si ya pagó todo; vencido si pasó la fecha sin pagar", () => {

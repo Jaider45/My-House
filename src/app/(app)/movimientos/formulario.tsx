@@ -25,6 +25,7 @@ export type MovimientoEditable = {
   comercio: string | null;
   nota: string | null;
   ambito: "personal" | "negocio";
+  cuotas?: number;
 };
 
 const TIPOS = [
@@ -60,6 +61,8 @@ export function FormularioMovimiento({ catalogos, movimiento, hoy, miembroId }: 
   const cats = tipo === "transferencia" ? [] : opcionesCategoria(catalogos.categorias, tipo);
   const [categoria, setCategoria] = useState(movimiento?.category_id ?? "");
   const [deuda, setDeuda] = useState(movimiento?.debt_id ?? "");
+  const [cuenta, setCuenta] = useState(movimiento?.account_id ?? catalogos.cuentas[0]?.id ?? "");
+  const enTarjeta = tipo === "gasto" && catalogos.cuentas.find((c) => c.id === cuenta)?.tipo === "tarjeta";
   const [monto, setMonto] = useState(movimiento?.monto ?? 0);
   const [montoInicial, setMontoInicial] = useState(movimiento?.monto ?? 0);
   const [versionMonto, setVersionMonto] = useState(0);
@@ -88,7 +91,7 @@ export function FormularioMovimiento({ catalogos, movimiento, hoy, miembroId }: 
       <CampoMonto key={versionMonto} etiqueta="Monto" name="monto" valorInicial={montoInicial} onCambio={setMonto} grande autoFocus={!movimiento && !versionMonto} />
       <Campo etiqueta="Fecha" name="fecha" type="date" defaultValue={movimiento?.fecha ?? hoy} required />
 
-      <Selector etiqueta={tipo === "transferencia" ? "Desde la cuenta" : "Cuenta"} name="account_id" defaultValue={movimiento?.account_id} required>
+      <Selector etiqueta={tipo === "transferencia" ? "Desde la cuenta" : "Cuenta"} name="account_id" value={cuenta} onChange={(e) => setCuenta(e.target.value)} required>
         {catalogos.cuentas.map((c) => (
           <option key={c.id} value={c.id}>
             {c.nombre}
@@ -114,6 +117,21 @@ export function FormularioMovimiento({ catalogos, movimiento, hoy, miembroId }: 
             </option>
           ))}
         </Selector>
+      )}
+
+      {enTarjeta ? (
+        <div className="flex flex-col gap-1">
+          <Selector etiqueta="Cuotas" name="cuotas" defaultValue={String(movimiento?.cuotas ?? 1)}>
+            {Array.from({ length: 48 }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>
+                {n === 1 ? "Una sola (sin diferir)" : `${n} cuotas`}
+              </option>
+            ))}
+          </Selector>
+          <p className="text-xs text-tenue">El gasto cuenta completo hoy; cada extracto de la tarjeta cobra una cuota.</p>
+        </div>
+      ) : (
+        <input type="hidden" name="cuotas" value="1" />
       )}
 
       {conDeuda ? <CampoDeuda deudas={deudas} valor={deuda} onCambio={elegirDeuda} /> : <input type="hidden" name="debt_id" value={tipo === "gasto" ? deuda : ""} />}
