@@ -32,6 +32,18 @@ export const urlApp = (ruta: string) => (dominiosSeparados() ? `${APP_URL}${ruta
 /** Landings del dominio principal además de «/»: viven en /sitio/<ruta> y el proxy las sirve en <ruta>. */
 export const LANDINGS = ["/declarar-renta", "/whatsapp"] as const;
 
+/**
+ * Primer segmento de las pantallas de la app. En el dominio principal, una ruta que empiece así redirige a la app
+ * (enlaces de correos viejos); cualquier otra que no sea del sitio responde 404 del sitio. `dominios.test.ts` revisa
+ * que esté al día con las carpetas de src/app.
+ */
+export const RUTAS_APP = new Set([
+  "a", "academia", "ajustes", "auth", "ayuda", "categorias", "clientes", "compartir", "comprobantes", "consola", "cuentas",
+  "deudas", "dev", "e", "gastos", "guias", "importar", "impuestos", "ingresar", "invitacion", "mantenimiento", "mas", "metas",
+  "mfa", "movimientos", "nueva-contrasena", "o", "onboarding", "panel", "presupuesto", "rapido", "recordatorios",
+  "recuperar", "recurrentes", "registro", "reporte-renta", "salir", "sin-conexion",
+]);
+
 /** Enlace a una página del sitio (absoluto si hay dominios separados; en local, las landings bajo /sitio). */
 export const urlSitio = (ruta: string) => {
   if (dominiosSeparados()) return `${SITIO_URL}${ruta}`;

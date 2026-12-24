@@ -16,7 +16,7 @@ const TITULO = "Registra tus gastos por WhatsApp en 10 segundos · My House";
 const DESCRIPCION =
   "Escribe el gasto, sube la factura o mándala por WhatsApp. My House la lee, la registra y la categoriza para los dos. Sin claves bancarias.";
 
-export const metadata = metadatosLanding("/whatsapp", TITULO, DESCRIPCION);
+export const metadata = metadatosLanding("/whatsapp", TITULO, DESCRIPCION, "whatsapp");
 
 const COMPARACION = [
   { k: "Registrar un gasto", a: "Si te acuerdas", b: "Al llegar al computador", c: "Formulario en la app", d: "10 s: escribe, foto o WhatsApp" },

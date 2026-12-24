@@ -35,7 +35,7 @@ function Fila({ icono, titulo, meta, valor, extra }: { icono: NombreIcono; titul
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{titulo}</p>
-        <p className="truncate text-xs text-tenue">{meta}</p>
+        <p className="truncate text-xs text-cuerpo">{meta}</p>
       </div>
       <div className="flex flex-col items-end gap-1">
         <span className="text-sm font-bold tabular-nums">{valor}</span>
@@ -52,9 +52,9 @@ function Caja({ children, className = "" }: { children: ReactNode; className?: s
 function Indicador({ titulo, valor, nota, tono, compacto }: { titulo: string; valor: string; nota: string; tono?: Tono; compacto?: boolean }) {
   return (
     <Caja className={compacto ? "p-3" : ""}>
-      <p className="text-xs text-tenue">{titulo}</p>
+      <p className="text-xs text-cuerpo">{titulo}</p>
       <p className={`mt-1 font-bold tabular-nums ${compacto ? "text-[15px]" : "text-xl"}`}>{valor}</p>
-      <p className={`mt-1 text-xs ${tono ? `${CHIP[tono]} inline-block rounded-full px-2 py-0.5 font-semibold` : "text-tenue"}`}>{nota}</p>
+      <p className={`mt-1 text-xs ${tono ? `${CHIP[tono]} inline-block rounded-full px-2 py-0.5 font-semibold` : "text-cuerpo"}`}>{nota}</p>
     </Caja>
   );
 }
@@ -81,7 +81,7 @@ export function ResumenMes({ compacto }: { compacto?: boolean }) {
     <div className={`flex flex-col gap-4 text-tinta ${compacto ? "p-4" : "p-7"}`}>
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs text-tenue">Hogar Rodríguez Gómez</p>
+          <p className="text-xs text-cuerpo">Hogar Rodríguez Gómez</p>
           <p className={`font-bold ${compacto ? "text-xl" : "text-2xl"}`}>Resumen de noviembre</p>
         </div>
         {!compacto && <span className="rounded-xl bg-monte px-4 py-2 text-sm font-bold text-arena">+ Registrar</span>}
@@ -99,7 +99,7 @@ export function ResumenMes({ compacto }: { compacto?: boolean }) {
                 </span>
                 <span className="tabular-nums text-cuerpo">
                   {cop(c.gastado)}
-                  {!compacto && <span className="text-tenue"> / {cop(c.presupuesto)}</span>}
+                  {!compacto && <span className="text-cuerpo"> / {cop(c.presupuesto)}</span>}
                 </span>
               </div>
               <Barra pct={(c.gastado / c.presupuesto) * 100} tono={c.tono} />
@@ -132,7 +132,7 @@ export function PanelPresupuesto() {
             <Chip tono={c.tono}>{c.estado}</Chip>
           </div>
           <Barra pct={(c.gastado / c.presupuesto) * 100} tono={c.tono} />
-          <p className="mt-2 text-xs text-tenue tabular-nums">
+          <p className="mt-2 text-xs text-cuerpo tabular-nums">
             {cop(c.gastado)} de {cop(c.presupuesto)} · promedio 3 meses {cop(Math.round(c.presupuesto * 0.94))}
           </p>
         </Caja>
@@ -165,12 +165,12 @@ function Meta({ icono, nombre, ahorrado, objetivo, tono, estado, nota }: { icono
         <Chip tono={tono}>{estado}</Chip>
       </div>
       <p className="text-lg font-bold tabular-nums">
-        {cop(ahorrado)} <span className="text-sm font-normal text-tenue">de {cop(objetivo)}</span>
+        {cop(ahorrado)} <span className="text-sm font-normal text-cuerpo">de {cop(objetivo)}</span>
       </p>
       <div className="my-2">
         <Barra pct={(ahorrado / objetivo) * 100} tono={tono} />
       </div>
-      <p className="text-xs text-tenue">{nota}</p>
+      <p className="text-xs text-cuerpo">{nota}</p>
     </Caja>
   );
 }
@@ -199,7 +199,7 @@ export function PanelDeudas() {
             <span className="text-sm font-bold tabular-nums">{cop(d.total - d.pagado)}</span>
           </div>
           <Barra pct={(d.pagado / d.total) * 100} tono="ok" />
-          <p className="mt-2 text-xs text-tenue">
+          <p className="mt-2 text-xs text-cuerpo">
             Pagado {cop(d.pagado)} de {cop(d.total)} · {d.libre}
           </p>
         </Caja>
@@ -220,7 +220,7 @@ export function PanelRenta({ compacto }: { compacto?: boolean }) {
   return (
     <div className={`flex flex-col gap-4 text-tinta ${compacto ? "p-4" : "p-6"}`}>
       <div>
-        <p className="text-xs text-tenue">Año gravable 2026 · UVT $ 52.374</p>
+        <p className="text-xs text-cuerpo">Año gravable 2026 · UVT $ 52.374</p>
         <p className="text-xl font-bold">Renta DIAN</p>
       </div>
       <Caja>
@@ -238,7 +238,7 @@ export function PanelRenta({ compacto }: { compacto?: boolean }) {
             <div key={t.n} className="py-1.5">
               <div className="mb-1 flex justify-between gap-2 text-xs">
                 <span className="font-semibold">{t.n}</span>
-                <span className="text-tenue tabular-nums">{Math.floor(p * 100)} %</span>
+                <span className="text-cuerpo tabular-nums">{Math.floor(p * 100)} %</span>
               </div>
               <Barra pct={p * 100} tono={tono} />
             </div>
@@ -271,21 +271,21 @@ export function ChatWhatsApp({ className = "" }: { className?: string }) {
       <div className="max-w-[85%] self-end rounded-[14px_14px_4px_14px] bg-[#d9fdd3] px-3 py-2.5">
         <div className="mb-1.5 flex h-[90px] items-center justify-center rounded-lg bg-white text-[13px] text-cuerpo">Foto · factura del supermercado</div>
         Mercado de la semana
-        <div className="text-right text-[11px] text-tenue">7:42 a. m.</div>
+        <div className="text-right text-[11px] text-cuerpo">7:42 a. m.</div>
       </div>
       <div className="max-w-[85%] self-start rounded-[14px_14px_14px_4px] bg-white px-3 py-2.5">
         <b>My House</b>
         <br />
         Registré <b>{cop(286_400)}</b> en <b>Mercado</b> desde la Visa. Te quedan <b>{cop(84_000)}</b> del presupuesto de mercado este mes.
-        <div className="text-right text-[11px] text-tenue">7:42 a. m.</div>
+        <div className="text-right text-[11px] text-cuerpo">7:42 a. m.</div>
       </div>
       <div className="max-w-[85%] self-end rounded-[14px_14px_4px_14px] bg-[#d9fdd3] px-3 py-2.5">
         almuerzo 32 mil
-        <div className="text-right text-[11px] text-tenue">1:15 p. m.</div>
+        <div className="text-right text-[11px] text-cuerpo">1:15 p. m.</div>
       </div>
       <div className="max-w-[85%] self-start rounded-[14px_14px_14px_4px] bg-white px-3 py-2.5">
         Listo: <b>{cop(32_000)}</b> en <b>Restaurantes</b>, hoy.
-        <div className="text-right text-[11px] text-tenue">1:15 p. m.</div>
+        <div className="text-right text-[11px] text-cuerpo">1:15 p. m.</div>
       </div>
     </div>
   );
@@ -301,7 +301,7 @@ export function PanelComprobante({ compacto }: { compacto?: boolean }) {
         <span className="flex-1 rounded-lg bg-elevada py-1.5 text-center">Foto o PDF</span>
         <span className="flex-1 rounded-lg py-1.5 text-center text-cuerpo">WhatsApp</span>
       </div>
-      <div className="flex h-36 items-center justify-center rounded-2xl border border-dashed border-control bg-elevada text-sm text-tenue">factura-supermercado.jpg</div>
+      <div className="flex h-36 items-center justify-center rounded-2xl border border-dashed border-control bg-elevada text-sm text-cuerpo">factura-supermercado.jpg</div>
       <Caja>
         <p className="mb-1 text-xs font-semibold text-ok-tinta">Leído por el asistente · confianza 94 %</p>
         <Fila icono="mercado" titulo="Supermercado" meta="Hoy · Mercado · Visa" valor={cop(286_400)} />

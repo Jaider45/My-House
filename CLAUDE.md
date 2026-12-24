@@ -609,8 +609,13 @@ sección Admin SaaS del lienzo «My House — Pantallas webapp», `project/Admin
     la landing está en `/sitio`. `separarDominios` en `src/proxy.ts`, antes de la sesión: `/api/*` responde en
     cualquier dominio (webhooks no siguen redirecciones); en el principal «/» reescribe a `/sitio` o, con cookie de
     sesión `sb-*-auth-token` (apps instaladas en www), va a la app; `www` → apex; `/terminos`, `/privacidad`, `/legal/*`
-    se sirven ahí; `/manifest.webmanifest` 404 (la landing no se instala; tampoco registra el SW) y cualquier otra ruta
-    308 a la misma en la app (enlaces de correos viejos). En la app, `/sitio*` va al principal. robots.txt y el
+    se sirven ahí, igual que las landings de `LANDINGS` (`/declarar-renta`, `/whatsapp`, en `/sitio/<ruta>`);
+    `/manifest.webmanifest` es uno mínimo con `display: browser` (la landing no se instala ni registra el SW); las
+    pantallas de la app (`RUTAS_APP`, que `dominios.test.ts` compara con las carpetas de `src/app`) van 308 a la app
+    (enlaces de correos viejos) y lo demás responde el 404 de Next (un rewrite no conserva el status). SEO: título
+    ≤ ~60 y descripción ≤ ~155 caracteres por landing (`metadatosLanding`), tarjeta para compartir en `public/og/`
+    (`CHROME=… node scripts/og-landings.mjs`, también genera `favicon.ico`), JSON-LD Organization + SoftwareApplication
+    en «/» y FAQPage en cada landing. Renta: `ANIO` = año gravable de los topes; se declara en `ANIO + 1`. En la app, `/sitio*` va al principal. robots.txt y el
     manifest ya no se excluyen del matcher del proxy. Las cookies de sesión son por host: al cambiar de dominio hay que
     volver a entrar una vez.
 

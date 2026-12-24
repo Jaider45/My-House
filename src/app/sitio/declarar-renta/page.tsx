@@ -14,7 +14,9 @@ import { obtenerPrecios } from "../_comun/precios";
  */
 
 const UVT = { 2025: 49_799, 2026: 52_374 } as const;
+/** Año gravable que muestran los topes y año en que se declara (agosto a octubre del siguiente). */
 const ANIO = 2026;
+const DECLARA = ANIO + 1;
 const TOPES_UVT = [
   { clave: "patrimonio_bruto", nombre: "Patrimonio bruto al 31 de diciembre", uvt: 4500 },
   { clave: "ingresos_brutos", nombre: "Ingresos brutos del año", uvt: 1400 },
@@ -24,13 +26,15 @@ const TOPES_UVT = [
 ];
 const pesos = (uvt: number, anio: keyof typeof UVT) => uvt * UVT[anio];
 
-const TITULO = `¿Me toca declarar renta ${ANIO}? Calcula tus topes DIAN · My House`;
-const DESCRIPCION = `Calcula si estás obligado a declarar renta con los topes del año gravable ${ANIO} (UVT ${cop(UVT[ANIO])}). My House vigila los 5 topes por persona cada mes y ordena tus soportes para agosto.`;
+const TITULO = `¿Debo declarar renta en ${DECLARA}? Topes y calculadora · My House`;
+const DESCRIPCION = `Calcula gratis si te toca declarar renta en ${DECLARA}: los 5 topes del año gravable ${ANIO} en pesos, con la UVT de ${cop(UVT[ANIO])}, persona por persona.`;
 
-export const metadata = metadatosLanding("/declarar-renta", TITULO, DESCRIPCION);
+export const metadata = metadatosLanding("/declarar-renta", TITULO, DESCRIPCION, "renta");
 
 const PREGUNTAS = [
   { p: "¿Qué topes obligan a declarar renta en Colombia?", r: `Basta superar uno: patrimonio bruto de 4.500 UVT al 31 de diciembre, o ingresos brutos, consumos con tarjeta de crédito, compras y consumos totales, o consignaciones de 1.400 UVT en el año. Con la UVT de ${ANIO} (${cop(UVT[ANIO])}) son ${cop(pesos(4500, ANIO))} y ${cop(pesos(1400, ANIO))}.` },
+  { p: `¿Cuánto debo ganar para declarar renta en ${DECLARA}?`, r: `Si tus ingresos brutos de ${ANIO} suman ${cop(pesos(1400, ANIO))} o más (1.400 UVT), unos ${cop(Math.round(pesos(1400, ANIO) / 12))} al mes, estás obligado. Pero no es el único tope: también cuentan el patrimonio, la tarjeta de crédito, las compras y las consignaciones.` },
+  { p: `¿Cuándo se declara la renta de ${ANIO}?`, r: `Entre agosto y octubre de ${DECLARA}, según los dos últimos dígitos de tu cédula. La DIAN publica las fechas exactas en el calendario tributario; My House te recuerda la tuya 60, 30 y 7 días antes.` },
   { p: "¿My House presenta la declaración por mí?", r: "No. Te dice si estás obligado, ordena los totales por etiqueta tributaria y guarda los soportes, para que tú o tu contador la presenten." },
   { p: "¿Sirve si declaramos los dos?", r: "Sí. En Colombia la declaración es individual, así que la app mide ingresos, consumos y patrimonio por persona." },
   { p: "¿Qué pasa si cambian las normas o la UVT?", r: "Los topes se guardan en UVT por año. Cuando la DIAN publica la UVT nueva, se actualiza un solo valor y los cálculos se rehacen solos." },
@@ -59,13 +63,13 @@ export default async function LandingRenta() {
                 { href: "#calculadora", texto: "¿Me toca declarar?" },
                 { href: "#contador", texto: "Para contadores" },
               ]}
-              cta={{ href: REGISTRO, texto: "Empezar" }}
+              cta={{ href: REGISTRO, texto: "Vigilar mis topes" }}
             />
             <div className="grid items-center gap-10 pt-6 pb-14 md:grid-cols-2 md:gap-14 md:pt-14 md:pb-24">
               <div className="flex flex-col gap-6">
-                <span className="inline-flex h-8 items-center self-start rounded-full border border-[#2c5a4d] bg-[#1b4a3e] px-3.5 text-sm font-semibold">Renta de personas naturales · DIAN</span>
+                <span className="inline-flex h-8 items-center self-start rounded-full border border-[#2c5a4d] bg-[#1b4a3e] px-3.5 text-sm font-semibold">Declaración de renta {DECLARA} · personas naturales</span>
                 <h1 className={H1}>
-                  Llega a agosto con la renta <span className="text-teja">lista</span>, no con la carpeta vacía.
+                  Llega a agosto de {DECLARA} con la renta <span className="text-teja">lista</span>, no con la carpeta vacía.
                 </h1>
                 <p className={`${ENTRADA} text-sobre-monte`}>Cada gasto que registras en My House lleva su etiqueta tributaria. Al final del año, los totales, los topes y los soportes ya están ordenados para tu contador.</p>
                 <div className="flex flex-wrap gap-3">
@@ -107,7 +111,7 @@ export default async function LandingRenta() {
             <div className="flex flex-col gap-5">
               <Antetitulo>¿Me toca declarar?</Antetitulo>
               <h2 className={H2}>Basta superar un tope para estar obligado</h2>
-              <p className={`${ENTRADA} text-cuerpo`}>Mueve las barras con tus cifras de {ANIO}. My House hace este cálculo solo, cada mes, con lo que registras.</p>
+              <p className={`${ENTRADA} text-cuerpo`}>Mueve las barras con tus cifras de {ANIO}, el año que declaras en {DECLARA}. My House hace este cálculo solo, cada mes, con lo que registras.</p>
               <p className={`${PARRAFO} text-cuerpo`}>
                 Topes del año gravable {ANIO} con UVT de {cop(UVT[ANIO])}. La declaración es individual: cada persona del hogar se mide por separado. Es una orientación; tu contador tiene la última palabra.
               </p>
@@ -156,7 +160,7 @@ export default async function LandingRenta() {
           <div className="grid items-start gap-7 md:grid-cols-2 md:gap-14">
             <div className="flex flex-col gap-5">
               <Antetitulo>Tu año, sin carreras</Antetitulo>
-              <h2 className={H2}>Del gasto de hoy a la declaración de agosto</h2>
+              <h2 className={H2}>Del gasto de hoy a la declaración de agosto de {DECLARA}</h2>
               <p className={`${ENTRADA} text-cuerpo`}>La renta no se prepara en agosto: se arma sola, movimiento por movimiento, durante todo el año.</p>
             </div>
             <ol className="flex flex-col">
@@ -219,7 +223,7 @@ export default async function LandingRenta() {
         {/* 7 · Cierre */}
         <Seccion fondo="arena">
           <div className="flex flex-col items-center gap-6 text-center">
-            <h2 className={`${H2} max-w-[820px]`}>La renta de {ANIO} se arma desde hoy.</h2>
+            <h2 className={`${H2} max-w-[820px]`}>La renta que declaras en {DECLARA} se arma desde hoy.</h2>
             <p className={`${ENTRADA} max-w-[600px] text-cuerpo`}>Crea tu hogar, registra tus movimientos y deja que la carpeta se llene sola hasta agosto.</p>
             <div className="flex w-full flex-wrap justify-center gap-3">
               <a href={REGISTRO} className={boton("primario")}>

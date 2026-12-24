@@ -12,16 +12,20 @@ import { urlApp, urlSitio } from "@/lib/dominios";
 export const REGISTRO = urlApp("/registro");
 export const INGRESO = urlApp("/ingresar");
 
-/** Metadatos comunes de una landing indexable. */
-export function metadatosLanding(ruta: string, titulo: string, descripcion: string): Metadata {
+/**
+ * Metadatos comunes de una landing indexable. `imagen` es la tarjeta para compartir (public/og/<imagen>.png,
+ * 1200×630; se rehacen con `scripts/og-landings.mjs`). Títulos de hasta ~60 caracteres y descripciones de hasta ~155.
+ */
+export function metadatosLanding(ruta: string, titulo: string, descripcion: string, imagen: string): Metadata {
   const url = urlSitio(ruta);
+  const og = { url: urlSitio(`/og/${imagen}.png`), width: 1200, height: 630, alt: titulo };
   return {
     title: { absolute: titulo },
     description: descripcion,
     robots: { index: true, follow: true },
     alternates: { canonical: url },
-    openGraph: { type: "website", locale: "es_CO", siteName: "My House", title: titulo, description: descripcion, url },
-    twitter: { card: "summary", title: titulo, description: descripcion },
+    openGraph: { type: "website", locale: "es_CO", siteName: "My House", title: titulo, description: descripcion, url, images: [og] },
+    twitter: { card: "summary_large_image", title: titulo, description: descripcion, images: [og.url] },
   };
 }
 

@@ -14,11 +14,11 @@ import { VistasApp } from "./_comun/vistas";
  * Estática; los precios salen de `planes` con caché de una hora. Otras landings: /declarar-renta y /whatsapp.
  */
 
-const TITULO = "My House · Sabe cuánto cuesta sostener tu casa, al peso";
+const TITULO = "App para el control de gastos del hogar, gratis · My House";
 const DESCRIPCION =
-  "My House junta los gastos, los pagos fijos y las metas del hogar y te da un solo número: lo mínimo que necesitan cada mes para que nada se atrase. Gratis para empezar, sin conectar tu banco.";
+  "Controla los gastos de la casa en familia: pagos fijos, metas y un solo número con lo mínimo que necesitan al mes. Gratis y sin conectar tu banco.";
 
-export const metadata = metadatosLanding("/", TITULO, DESCRIPCION);
+export const metadata = metadatosLanding("/", TITULO, DESCRIPCION, "inicio");
 
 const PREGUNTAS = [
   { p: "¿Tengo que conectar mi cuenta del banco?", r: "No. Registras a mano, con foto de la factura, por WhatsApp o importando el extracto de tu banco en CSV o PDF. My House nunca te pide claves bancarias." },
@@ -30,18 +30,25 @@ const PREGUNTAS = [
 
 export default async function LandingMinimo() {
   const precios = await obtenerPrecios();
+  const organizacion = { "@type": "Organization", "@id": `${urlSitio("/")}#organizacion`, name: "My House", url: urlSitio("/"), logo: urlSitio("/iconos/icono-512.png"), areaServed: "CO" };
   const datos = {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    name: "My House",
-    applicationCategory: "FinanceApplication",
-    operatingSystem: "Web, Android, iOS",
-    description: DESCRIPCION,
-    url: urlSitio("/"),
-    inLanguage: "es-CO",
-    offers: [
-      { "@type": "Offer", name: "Gratis", price: "0", priceCurrency: "COP" },
-      { "@type": "Offer", name: "Familia", price: String(precios.familia), priceCurrency: "COP" },
+    "@graph": [
+      organizacion,
+      {
+        "@type": "SoftwareApplication",
+        name: "My House",
+        publisher: { "@id": organizacion["@id"] },
+        applicationCategory: "FinanceApplication",
+        operatingSystem: "Web, Android, iOS",
+        description: DESCRIPCION,
+        url: urlSitio("/"),
+        inLanguage: "es-CO",
+        offers: [
+          { "@type": "Offer", name: "Gratis", price: "0", priceCurrency: "COP" },
+          { "@type": "Offer", name: "Familia", price: String(precios.familia), priceCurrency: "COP" },
+        ],
+      },
     ],
   };
 
@@ -70,7 +77,7 @@ export default async function LandingMinimo() {
             <div className="flex flex-col items-center gap-6 pt-8 pb-10 text-center md:pt-16 md:pb-14">
               <span className="inline-flex h-8 items-center gap-2 rounded-full border border-borde bg-elevada px-3.5 text-sm font-semibold">
                 <Icono nombre="casa" tamano={18} />
-                Finanzas del hogar, hechas en Colombia
+                Control de gastos del hogar, hecho en Colombia
               </span>
               <h1 className={`${H1} max-w-[900px]`}>
                 Sabe cuánto cuesta <span className="text-teja">sostener tu casa</span>, al peso.

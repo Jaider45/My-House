@@ -1,0 +1,22 @@
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { RUTAS_APP } from "./dominios";
+
+/** Primeros segmentos de las páginas de src/app (sin grupos, slots, privadas, api ni el sitio). */
+function segmentosApp(dir = join(__dirname, "../app")): string[] {
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .flatMap((d) => {
+      if (d.name.startsWith("(")) return segmentosApp(join(dir, d.name));
+      if (/^[@_[]/.test(d.name) || d.name === "api" || d.name === "sitio" || d.name === "legal") return [];
+      return [d.name];
+    });
+}
+
+describe("RUTAS_APP", () => {
+  it("incluye cada pantalla de la app, para que el dominio principal la redirija y no responda 404", () => {
+    const faltan = segmentosApp().filter((s) => !RUTAS_APP.has(s) && s !== "terminos" && s !== "privacidad");
+    expect(faltan).toEqual([]);
+  });
+});

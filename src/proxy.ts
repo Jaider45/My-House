@@ -2,7 +2,7 @@ import { ipPermitida } from "@/lib/consola/ips";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { esRutaPublica } from "@/lib/rutas";
-import { APP_URL, HOST_APP, LANDINGS, SITIO_URL, dominiosSeparados, esHostSitio } from "@/lib/dominios";
+import { APP_URL, HOST_APP, LANDINGS, RUTAS_APP, SITIO_URL, dominiosSeparados, esHostSitio } from "@/lib/dominios";
 import { COOKIE_ACTIVIDAD, COOKIE_CONFIABLE, HORAS_CONFIABLE, MINUTOS_INACTIVIDAD, opcionesCookieActividad, type ClaimStaff } from "@/lib/consola/permisos";
 
 /**
@@ -121,7 +121,7 @@ const LANDINGS_SITIO = new Set<string>(LANDINGS);
 /**
  * Dos dominios (decisión 60): myhousecol.co (y www) es la landing; app.myhousecol.co, la app. En el principal:
  * «/» muestra la landing (o manda a la app si hay sesión: así las apps instaladas antes en www siguen abriendo la
- * app), robots y sitemap propios, sin manifest (no se instala), y cualquier pantalla de la app redirige a la misma
+ * app), robots y sitemap propios, un manifest no instalable, cualquier pantalla de la app (RUTAS_APP) redirige a la misma
  * ruta en el subdominio (enlaces de correos viejos). Las API responden en cualquier dominio: los webhooks no siguen
  * redirecciones. Sin dominios separados (local) no hace nada y la landing está en /sitio.
  */
@@ -149,10 +149,14 @@ function separarDominios(request: NextRequest): NextResponse | null {
     if (esWww) return NextResponse.redirect(`${SITIO_URL}${ruta}${request.nextUrl.search}`, 308);
     return NextResponse.rewrite(new URL(`/sitio${ruta}${request.nextUrl.search}`, request.url));
   }
-  if (ruta === "/manifest.webmanifest") return new NextResponse(null, { status: 404 });
+  // Manifest mínimo y no instalable (display «browser»): las páginas lo enlazan y sin él el navegador marca error.
+  if (ruta === "/manifest.webmanifest") return NextResponse.rewrite(new URL("/sitio/manifest.webmanifest", request.url));
   if (ruta === "/sitio" || ruta.startsWith("/sitio/")) return NextResponse.redirect(`${SITIO_URL}${ruta.slice("/sitio".length) || "/"}`, 308);
   if (DEL_SITIO.has(ruta) || ruta.startsWith("/legal/")) return esWww ? NextResponse.redirect(`${SITIO_URL}${ruta}${request.nextUrl.search}`, 308) : null;
-  return NextResponse.redirect(`${APP_URL}${ruta}${request.nextUrl.search}`, 308);
+  if (RUTAS_APP.has(ruta.split("/")[1] ?? "")) return NextResponse.redirect(`${APP_URL}${ruta}${request.nextUrl.search}`, 308);
+  // Lo demás no existe: sigue y Next responde su 404 (not-found.tsx, status 404). Antes iba a la app y Google lo leía
+  // como «soft 404». Ojo: un rewrite no conserva un status 404.
+  return esWww ? NextResponse.redirect(`${SITIO_URL}${ruta}${request.nextUrl.search}`, 308) : NextResponse.next();
 }
 
 type Claims = { staff?: ClaimStaff; aal?: string; mfa_activa?: boolean };

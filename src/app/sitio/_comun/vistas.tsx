@@ -32,7 +32,7 @@ export function VistasApp({ vistas }: { vistas: { nombre: string; texto: string;
             <i className="size-2.5 rounded-full bg-pista" />
             <i className="size-2.5 rounded-full bg-pista" />
             <i className="size-2.5 rounded-full bg-pista" />
-            <span className="ml-3 rounded-md bg-pagina px-2.5 py-0.5 text-xs text-tenue">My House · {v.nombre}</span>
+            <span className="ml-3 rounded-md bg-pagina px-2.5 py-0.5 text-xs text-cuerpo">My House · {v.nombre}</span>
           </div>
           <div aria-hidden="true">{v.panel}</div>
         </div>
