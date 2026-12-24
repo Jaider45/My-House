@@ -29,5 +29,13 @@ export const esHostSitio = (h: string | null | undefined) => dominiosSeparados()
 /** Enlace a una pantalla de la app (absoluto si la app está en otro dominio). */
 export const urlApp = (ruta: string) => (dominiosSeparados() ? `${APP_URL}${ruta}` : ruta);
 
-/** Enlace a una página del sitio (absoluto si hay dominios separados; en local, bajo /sitio). */
-export const urlSitio = (ruta: string) => (dominiosSeparados() ? `${SITIO_URL}${ruta}` : ruta === "/" ? "/sitio" : ruta);
+/** Landings del dominio principal además de «/»: viven en /sitio/<ruta> y el proxy las sirve en <ruta>. */
+export const LANDINGS = ["/declarar-renta", "/whatsapp"] as const;
+
+/** Enlace a una página del sitio (absoluto si hay dominios separados; en local, las landings bajo /sitio). */
+export const urlSitio = (ruta: string) => {
+  if (dominiosSeparados()) return `${SITIO_URL}${ruta}`;
+  if (ruta === "/") return "/sitio";
+  const base = ruta.split("#")[0];
+  return (LANDINGS as readonly string[]).includes(base) ? `/sitio${ruta}` : ruta;
+};

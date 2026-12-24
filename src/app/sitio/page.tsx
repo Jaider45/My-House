@@ -1,79 +1,35 @@
-import type { Metadata } from "next";
-import Link from "next/link";
-import { Icono, Logo, type NombreIcono } from "@/components/marca";
-import { clasesBoton } from "@/components/ui";
-import { urlApp, urlSitio } from "@/lib/dominios";
+import { formatearCOP as cop } from "@/lib/dinero";
+import { urlSitio } from "@/lib/dominios";
+import { Icono } from "@/components/marca";
+import { ResumenMes, PanelDeudas, PanelMetas, PanelPagosFijos, PanelPresupuesto, Chip } from "./_comun/maquetas";
+import {
+  Antetitulo, Check, DatosEstructurados, Encabezado, ENTRADA, H1, H2, H3, IconoCaja, INGRESO, metadatosLanding, PARRAFO, Pie,
+  Preguntas, REGISTRO, Seccion, Tarjeta, Telefono, Ventana, boton, datosPreguntas,
+} from "./_comun/piezas";
+import { obtenerPrecios } from "./_comun/precios";
+import { VistasApp } from "./_comun/vistas";
 
 /**
- * Landing de myhousecol.co (decisión 60). El dominio principal queda para la presentación y el posicionamiento
- * orgánico; la app vive en app.myhousecol.co. Estática: no toca la base ni la sesión. El proxy la sirve en «/» del
- * dominio principal (en local, en /sitio).
+ * Landing principal de myhousecol.co (diseño «LandingMinimo», decisión 60): el número mínimo del hogar.
+ * Estática; los precios salen de `planes` con caché de una hora. Otras landings: /declarar-renta y /whatsapp.
  */
 
-const TITULO = "My House · Las finanzas de tu casa, claras y sin hojas de cálculo";
+const TITULO = "My House · Sabe cuánto cuesta sostener tu casa, al peso";
 const DESCRIPCION =
-  "Registra los gastos del hogar en segundos (también por WhatsApp), importa los extractos del banco sin duplicados, conoce tu costo de vida real y llega a la declaración de renta con todo en orden.";
+  "My House junta los gastos, los pagos fijos y las metas del hogar y te da un solo número: lo mínimo que necesitan cada mes para que nada se atrase. Gratis para empezar, sin conectar tu banco.";
 
-export const metadata: Metadata = {
-  title: { absolute: TITULO },
-  description: DESCRIPCION,
-  robots: { index: true, follow: true },
-  alternates: { canonical: urlSitio("/") },
-  openGraph: { type: "website", locale: "es_CO", siteName: "My House", title: TITULO, description: DESCRIPCION, url: urlSitio("/") },
-  twitter: { card: "summary", title: TITULO, description: DESCRIPCION },
-};
-
-const BENEFICIOS: { icono: NombreIcono; titulo: string; texto: string }[] = [
-  {
-    icono: "egresos",
-    titulo: "Registrar toma segundos",
-    texto: "Escríbelo, mándale una foto del recibo o escríbele a My House por WhatsApp: «almuerzo 18.000». Si no sabes la categoría, la eliges después.",
-  },
-  {
-    icono: "documentos",
-    titulo: "El extracto del banco, sin duplicados",
-    texto: "Sube el CSV o el PDF de tu banco. Lo que ya habías registrado se une en vez de repetirse, y los pagos a tu propio Nequi o a la tarjeta no inflan tus gastos.",
-  },
-  {
-    icono: "resumen",
-    titulo: "Cuánto cuesta vivir en tu casa",
-    texto: "Costo de vida del mes, gastos fijos y variables, el número mínimo para vivir tranquilos y los gastos hormiga que se comen el sueldo.",
-  },
-  {
-    icono: "declaracion-renta",
-    titulo: "Listos para la renta",
-    texto: "Un semáforo por persona te dice si te toca declarar ante la DIAN, con los soportes guardados y un reporte para tu contador.",
-  },
-];
-
-const PASOS = [
-  { titulo: "Crea tu hogar", texto: "Tus cuentas, tarjetas y los pagos fijos de cada mes. Invita a tu pareja: los dos ven lo mismo." },
-  { titulo: "Registra como te quede fácil", texto: "A mano, con foto, por WhatsApp o importando el extracto. Todo termina en el mismo lugar." },
-  { titulo: "Decide con números claros", texto: "Presupuesto, metas de ahorro, deudas y lo que falta pagar de cada tarjeta antes de la fecha límite." },
-];
+export const metadata = metadatosLanding("/", TITULO, DESCRIPCION);
 
 const PREGUNTAS = [
-  {
-    p: "¿Tengo que conectar mi cuenta del banco?",
-    r: "No. My House nunca te pide la clave del banco. Registras a mano, por foto o WhatsApp, o subes el extracto que descargas de tu banco.",
-  },
-  {
-    p: "¿Sirve para la pareja o la familia?",
-    r: "Sí. Un hogar tiene varias personas con su rol: quien administra, quien registra y, si quieres, tu contador con acceso de solo lectura.",
-  },
-  {
-    p: "¿Qué pasa con las tarjetas de crédito?",
-    r: "Las compras cuentan como gasto el día que las haces; pagar la tarjeta no es un gasto nuevo. Ves cuánto pagar del extracto, antes de qué fecha y lo que va a cuotas.",
-  },
-  {
-    p: "¿Mis datos están seguros?",
-    r: "Cada hogar solo ve lo suyo, con verificación en dos pasos opcional. Tratamos tus datos según la Ley 1581 de Colombia; lo explicamos en la política de privacidad.",
-  },
+  { p: "¿Tengo que conectar mi cuenta del banco?", r: "No. Registras a mano, con foto de la factura, por WhatsApp o importando el extracto de tu banco en CSV o PDF. My House nunca te pide claves bancarias." },
+  { p: "¿Lo podemos usar los dos?", r: "Sí. Invitas a tu pareja y los dos registran y ven lo mismo. También puedes darle acceso de solo lectura a tu contador." },
+  { p: "¿Qué es exactamente el número mínimo?", r: "La suma de tus pagos fijos, tus gastos variables esenciales y una cuota para imprevistos. Es lo que la casa necesita cada mes para no atrasarse." },
+  { p: "¿Sirve si no declaro renta?", r: "Sí. El control de gastos, pagos y metas funciona igual. Y si algún tope de la DIAN se acerca, la app te lo muestra a tiempo." },
+  { p: "¿Dónde quedan mis datos?", r: "Cada hogar solo ve lo suyo, con verificación en dos pasos opcional y tratamiento conforme a la Ley 1581 de 2012. Lo explicamos en la política de privacidad." },
 ];
 
-export default function Sitio() {
-  const registro = urlApp("/registro");
-  const ingreso = urlApp("/ingresar");
+export default async function LandingMinimo() {
+  const precios = await obtenerPrecios();
   const datos = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
@@ -83,144 +39,272 @@ export default function Sitio() {
     description: DESCRIPCION,
     url: urlSitio("/"),
     inLanguage: "es-CO",
-    offers: { "@type": "Offer", price: "0", priceCurrency: "COP" },
+    offers: [
+      { "@type": "Offer", name: "Gratis", price: "0", priceCurrency: "COP" },
+      { "@type": "Offer", name: "Familia", price: String(precios.familia), priceCurrency: "COP" },
+    ],
   };
 
   return (
     <div className="min-h-dvh bg-pagina text-tinta">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(datos) }} />
-      <header className="border-b border-borde bg-elevada">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 md:px-6">
-          <Link href={urlSitio("/")} aria-label="My House, inicio">
-            <Logo alto={30} />
-          </Link>
-          <nav className="flex items-center gap-2 text-sm font-semibold">
-            <a href={ingreso} className={clasesBoton("secundario")}>
-              Entrar
-            </a>
-            <a href={registro} className={clasesBoton("primario")}>
-              Crear cuenta
-            </a>
-          </nav>
+      <DatosEstructurados datos={datos} />
+      <DatosEstructurados datos={datosPreguntas(PREGUNTAS)} />
+
+      <header className="bg-arena">
+        <div className="mx-auto max-w-[1200px] px-5 md:px-10">
+          <Encabezado
+            enlaces={[
+              { href: "#como", texto: "Cómo funciona" },
+              { href: "#planes", texto: "Planes" },
+              { href: INGRESO, texto: "Entrar" },
+            ]}
+            cta={{ href: REGISTRO, texto: "Crear mi hogar" }}
+          />
         </div>
       </header>
 
       <main>
-        <section className="bg-monte text-arena">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 md:grid-cols-[1.2fr_1fr] md:items-center md:px-6 md:py-20">
-            <div className="space-y-5">
-              <p className="text-sm font-semibold tracking-wide uppercase opacity-80">Finanzas del hogar en Colombia</p>
-              <h1 className="text-4xl leading-tight font-bold md:text-5xl">Sabe en qué se va la plata de tu casa, sin hojas de cálculo.</h1>
-              <p className="max-w-xl text-lg opacity-90">{DESCRIPCION}</p>
-              <div className="flex flex-wrap gap-3 pt-2">
-                <a href={registro} className="inline-flex h-12 items-center rounded-xl bg-arena px-6 text-base font-semibold text-monte hover:opacity-90">
-                  Empieza gratis
+        {/* 1 · Hero */}
+        <section className="bg-arena">
+          <div className="mx-auto max-w-[1200px] px-5 md:px-10">
+            <div className="flex flex-col items-center gap-6 pt-8 pb-10 text-center md:pt-16 md:pb-14">
+              <span className="inline-flex h-8 items-center gap-2 rounded-full border border-borde bg-elevada px-3.5 text-sm font-semibold">
+                <Icono nombre="casa" tamano={18} />
+                Finanzas del hogar, hechas en Colombia
+              </span>
+              <h1 className={`${H1} max-w-[900px]`}>
+                Sabe cuánto cuesta <span className="text-teja">sostener tu casa</span>, al peso.
+              </h1>
+              <p className={`${ENTRADA} max-w-[680px] text-cuerpo`}>My House junta los gastos, los pagos fijos y las metas del hogar, y te da un solo número: lo mínimo que necesitan cada mes para que nada se atrase.</p>
+              <div className="flex w-full flex-wrap justify-center gap-3">
+                <a href={REGISTRO} className={boton("primario")}>
+                  Crear mi hogar gratis
                 </a>
-                <a href={ingreso} className="inline-flex h-12 items-center rounded-xl border border-arena/40 px-6 text-base font-semibold hover:bg-arena/10">
-                  Ya tengo cuenta
+                <a href="#como" className={boton("fantasma")}>
+                  Ver cómo funciona
                 </a>
               </div>
+              <p className="text-sm text-cuerpo">Gratis para 1 hogar y 2 personas · Sin conectar tu banco · Sin tarjeta</p>
             </div>
-            <div className="rounded-2xl bg-elevada p-5 text-tinta shadow-xl" aria-hidden="true">
-              <p className="text-sm text-tenue">Costo de vida de este mes</p>
-              <p className="mt-1 text-3xl font-bold">$ 4.870.000</p>
-              <div className="mt-4 space-y-3 text-sm">
-                {[
-                  ["Vivienda", 38],
-                  ["Mercado", 24],
-                  ["Transporte", 12],
-                  ["Salud", 9],
-                ].map(([n, p]) => (
-                  <div key={n}>
-                    <div className="flex justify-between">
-                      <span>{n}</span>
-                      <span className="text-tenue">{p} %</span>
-                    </div>
-                    <div className="mt-1 h-2 rounded-full bg-mosaico">
-                      <div className="h-2 rounded-full bg-monte" style={{ width: `${Number(p) * 2}%` }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <p className="mt-4 rounded-xl bg-alerta-fondo p-3 text-[13px] text-alerta-tinta">
-                <b>Visa: por pagar $ 1.234.000 antes del 20</b>
-              </p>
+            <div className="relative z-10 -mb-44 hidden md:block">
+              <Ventana titulo="My House · Resumen de noviembre" className="mx-auto max-w-[1120px]">
+                <ResumenMes />
+              </Ventana>
+            </div>
+            <div className="relative z-10 -mb-32 flex justify-center md:hidden">
+              <Telefono>
+                <ResumenMes compacto />
+              </Telefono>
             </div>
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-4 py-14 md:px-6 md:py-20" aria-labelledby="beneficios">
-          <h2 id="beneficios" className="text-2xl font-bold md:text-3xl">
-            Todo lo que pasa con la plata de la casa, en un solo lugar
-          </h2>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {BENEFICIOS.map((b) => (
-              <article key={b.titulo} className="rounded-2xl border border-borde bg-elevada p-5">
-                <Icono nombre={b.icono} tamano={28} />
-                <h3 className="mt-3 text-lg font-semibold">{b.titulo}</h3>
-                <p className="mt-2 text-[15px] leading-6 text-cuerpo">{b.texto}</p>
-              </article>
-            ))}
+        {/* 2 · Problema */}
+        <Seccion className="pt-[180px]! md:pt-[260px]!">
+          <div className="flex flex-col gap-10">
+            <div className="max-w-[720px]">
+              <Antetitulo>El problema</Antetitulo>
+              <h2 className={H2}>La plata se va y nadie en la casa sabe bien en qué</h2>
+            </div>
+            <div className="grid gap-7 md:grid-cols-3 md:gap-6">
+              <Tarjeta>
+                <IconoCaja nombre="egresos" />
+                <h3 className={H3}>Se anota tarde, o nunca</h3>
+                <p className={`${PARRAFO} text-cuerpo`}>El tinto, el domicilio, el mercado de la semana. Lo que no se anota el mismo día se pierde, y sin historial no hay presupuesto que aguante.</p>
+              </Tarjeta>
+              <Tarjeta>
+                <IconoCaja nombre="calendario" />
+                <h3 className={H3}>Pagos que se vencen por olvido</h3>
+                <p className={`${PARRAFO} text-cuerpo`}>Arriendo, jardín, servicios, la cuota del crédito. Cada uno con su fecha, y la mora llega justo el mes más apretado.</p>
+              </Tarjeta>
+              <Tarjeta>
+                <IconoCaja nombre="declaracion-renta" />
+                <h3 className={H3}>Agosto llega sin soportes</h3>
+                <p className={`${PARRAFO} text-cuerpo`}>Certificados, facturas y extractos se buscan a última hora para la declaración de renta, cuando ya no hay tiempo de ordenarlos.</p>
+              </Tarjeta>
+            </div>
           </div>
-        </section>
+        </Seccion>
 
-        <section className="border-y border-borde bg-elevada" aria-labelledby="como">
-          <div className="mx-auto max-w-6xl px-4 py-14 md:px-6 md:py-20">
-            <h2 id="como" className="text-2xl font-bold md:text-3xl">
-              Cómo funciona
-            </h2>
-            <ol className="mt-8 grid gap-6 md:grid-cols-3">
-              {PASOS.map((p, i) => (
-                <li key={p.titulo} className="flex gap-4">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-monte font-bold text-arena">{i + 1}</span>
-                  <div>
-                    <h3 className="text-lg font-semibold">{p.titulo}</h3>
-                    <p className="mt-1 text-[15px] leading-6 text-cuerpo">{p.texto}</p>
-                  </div>
+        {/* 3 · Número mínimo */}
+        <Seccion fondo="oscura">
+          <div className="grid items-center gap-7 md:grid-cols-2 md:gap-14">
+            <div className="flex flex-col gap-5">
+              <Antetitulo claro>El número mínimo del hogar</Antetitulo>
+              <h2 className={H2}>Un número para decidir todo lo demás</h2>
+              <p className={`${ENTRADA} text-sobre-monte`}>Es lo que la casa necesita cada mes para funcionar: los pagos fijos, lo esencial que varía y una cuota para imprevistos. Con él sabes si te alcanza, cuánto puedes ahorrar y qué compromiso nuevo aguantas.</p>
+              <div className="flex flex-col gap-2.5">
+                <Check oscuro>Se recalcula solo cada vez que registras</Check>
+                <Check oscuro>Te dice cuántas veces lo cubren tus ingresos</Check>
+                <Check oscuro>Es la base del fondo de emergencia: 3 a 6 meses de este número</Check>
+              </div>
+            </div>
+            <Tarjeta oscura className="gap-[18px]! md:p-8!">
+              <span className="text-sm text-sobre-monte">Ejemplo · hogar de 3 personas en Bogotá</span>
+              {(
+                [
+                  ["Pagos fijos", 7_463_575],
+                  ["Variables esenciales", 1_812_000],
+                  ["Cuota de imprevistos", 463_358],
+                ] as const
+              ).map(([n, v]) => (
+                <div key={n} className="flex justify-between gap-3 text-[17px]">
+                  <span className="text-sobre-monte">{n}</span>
+                  <b className="tabular-nums">{cop(v)}</b>
+                </div>
+              ))}
+              <div className="h-px bg-[#2c5a4d]" />
+              <span className="text-sm text-sobre-monte">Número mínimo del hogar</span>
+              <span className="text-[44px] leading-none font-bold tabular-nums md:text-[64px]">{cop(9_738_933)}</span>
+              <span className="text-[15px] text-sobre-monte">{cop(3_246_311)} por persona · los ingresos lo cubren 1,22 veces</span>
+            </Tarjeta>
+          </div>
+        </Seccion>
+
+        {/* 4 · Cómo funciona */}
+        <Seccion id="como">
+          <div className="flex flex-col gap-10">
+            <div className="max-w-[720px]">
+              <Antetitulo>Cómo funciona</Antetitulo>
+              <h2 className={H2}>Tres pasos y la casa queda en orden</h2>
+            </div>
+            <ol className="grid gap-7 md:grid-cols-3 md:gap-6">
+              {[
+                ["Carga tus pagos fijos", "Arriendo, servicios, jardín, créditos. Cinco minutos una sola vez; cada mes se programan solos."],
+                ["Registra en 10 segundos", "Monto, concepto y listo. O manda la foto de la factura: el asistente la lee, la registra y la categoriza."],
+                ["Mira tu mes antes de que pase", "Gasto pronosticado y presupuesto con semáforo: ves qué categoría se está pasando antes de fin de mes."],
+              ].map(([t, x], i) => (
+                <li key={t}>
+                  <Tarjeta className="h-full">
+                    <span className="text-[40px] leading-none font-bold text-teja">{i + 1}</span>
+                    <h3 className={H3}>{t}</h3>
+                    <p className={`${PARRAFO} text-cuerpo`}>{x}</p>
+                  </Tarjeta>
                 </li>
               ))}
             </ol>
           </div>
-        </section>
+        </Seccion>
 
-        <section className="mx-auto max-w-3xl px-4 py-14 md:px-6 md:py-20" aria-labelledby="preguntas">
-          <h2 id="preguntas" className="text-2xl font-bold md:text-3xl">
-            Preguntas frecuentes
-          </h2>
-          <div className="mt-6 divide-y divide-borde rounded-2xl border border-borde bg-elevada">
-            {PREGUNTAS.map((q) => (
-              <details key={q.p} className="group p-5">
-                <summary className="cursor-pointer list-none text-base font-semibold marker:hidden">{q.p}</summary>
-                <p className="mt-2 text-[15px] leading-6 text-cuerpo">{q.r}</p>
-              </details>
-            ))}
+        {/* 5 · Por dentro */}
+        <Seccion fondo="blanca">
+          <div className="flex flex-col items-center gap-8">
+            <div className="max-w-[720px] text-center">
+              <Antetitulo>Por dentro</Antetitulo>
+              <h2 className={H2}>Todo lo de la casa, en un solo lugar</h2>
+            </div>
+            <VistasApp
+              vistas={[
+                { nombre: "Presupuesto", texto: "Cada categoría con su semáforo: en rango, atento o excedido, más el promedio de 3 meses y el pronóstico de cierre.", panel: <PanelPresupuesto /> },
+                { nombre: "Pagos fijos", texto: "El mes con lo pagado, lo pendiente y lo vencido. El pago de la tarjeta toma solo el valor del extracto.", panel: <PanelPagosFijos /> },
+                { nombre: "Metas de ahorro", texto: "Fondo de emergencia, viajes y matrículas con su aporte sugerido y si vas a tiempo.", panel: <PanelMetas /> },
+                { nombre: "Deudas", texto: "Saldo, pagado y pendiente de cada deuda, incluidas las compras a cuotas de la tarjeta.", panel: <PanelDeudas /> },
+              ]}
+            />
           </div>
-        </section>
+        </Seccion>
 
-        <section className="bg-monte text-arena">
-          <div className="mx-auto flex max-w-6xl flex-col items-start gap-4 px-4 py-12 md:flex-row md:items-center md:justify-between md:px-6">
-            <h2 className="text-2xl font-bold">Empieza hoy con tu hogar. Es gratis.</h2>
-            <a href={registro} className="inline-flex h-12 items-center rounded-xl bg-arena px-6 text-base font-semibold text-monte hover:opacity-90">
-              Crear mi cuenta
+        {/* 6 · Ahorro */}
+        <Seccion>
+          <div className="grid items-center gap-7 md:grid-cols-2 md:gap-14">
+            <div className="order-2 flex flex-col gap-4 rounded-[20px] bg-monte p-5 text-arena md:order-1 md:p-7" aria-hidden="true">
+              <div className="flex items-center gap-3">
+                <span className="flex size-11 items-center justify-center rounded-xl bg-[#1b4a3e]">
+                  <Icono nombre="ahorro" tamano={24} acento={false} />
+                </span>
+                <b className="flex-1 text-xl">Fondo de emergencia</b>
+                <Chip tono="alerta">Atrasada</Chip>
+              </div>
+              <div>
+                <span className="text-4xl font-bold tabular-nums">{cop(21_400_000)}</span> <span className="text-sobre-monte">de {cop(29_216_799)}</span>
+              </div>
+              <div className="h-3.5 overflow-hidden rounded-full bg-[#1b4a3e]">
+                <span className="block h-full w-[73%] bg-teja" />
+              </div>
+              <p className="text-[15px] leading-[23px] text-sobre-monte">Con {cop(900_000)} al mes no llegas a tiempo. Sube el aporte {cop(216_686)} al mes y llegas en la fecha que pusiste.</p>
+            </div>
+            <div className="order-1 flex flex-col gap-5 md:order-2">
+              <Antetitulo>Ahorro con fecha</Antetitulo>
+              <h2 className={H2}>Cada meta con su aporte mensual y una respuesta honesta: ¿vas a tiempo?</h2>
+              <p className={`${ENTRADA} text-cuerpo`}>Fondo de emergencia, matrícula, viaje, cuota inicial. My House calcula cuánto apartar cada mes y te dice cuando el ritmo no alcanza, con la cifra exacta para corregir.</p>
+            </div>
+          </div>
+        </Seccion>
+
+        {/* 7 · Planes */}
+        <Seccion fondo="blanca" id="planes">
+          <div className="flex flex-col gap-10">
+            <div className="max-w-[720px]">
+              <Antetitulo>Planes</Antetitulo>
+              <h2 className={H2}>Empieza gratis. Pasa a Familia cuando lo necesites.</h2>
+            </div>
+            <div className="grid items-stretch gap-7 md:grid-cols-3 md:gap-6">
+              <div className="flex flex-col gap-4 rounded-[20px] border border-borde bg-pagina p-7">
+                <b className="text-lg">Gratis</b>
+                <div className="text-[40px] leading-none font-bold">$ 0</div>
+                <p className={`${PARRAFO} text-cuerpo`}>Para empezar a registrar en pareja.</p>
+                <Check>1 hogar y 2 personas</Check>
+                <Check>Registro a mano, extractos y pagos fijos</Check>
+                <Check>Presupuesto y número mínimo</Check>
+                <Check>5 lecturas de facturas al mes</Check>
+                <a href={REGISTRO} className={`${boton("fantasma")} mt-auto`}>
+                  Crear mi hogar
+                </a>
+              </div>
+              <div className="flex flex-col gap-4 rounded-[20px] bg-monte p-7 text-arena">
+                <b className="text-lg">Familia</b>
+                <div className="text-[40px] leading-none font-bold tabular-nums">
+                  {cop(precios.familia)} <small className="text-[15px] font-semibold">/ mes</small>
+                </div>
+                <p className={`${PARRAFO} text-sobre-monte`}>O {cop(precios.familiaAnual)} al año. Todo para llevar la casa y la renta sin esfuerzo.</p>
+                <Check oscuro>Hasta 5 personas</Check>
+                <Check oscuro>Asistente que lee facturas, sin límite al mes</Check>
+                <Check oscuro>Registro por WhatsApp</Check>
+                <Check oscuro>Metas de ahorro y renta DIAN por persona</Check>
+                <a href={REGISTRO} className={`${boton("claro")} mt-auto`}>
+                  Probar Familia
+                </a>
+              </div>
+              <div className="flex flex-col gap-4 rounded-[20px] border border-borde bg-pagina p-7">
+                <b className="text-lg">Contador</b>
+                <div className="text-[40px] leading-none font-bold tabular-nums">
+                  {cop(precios.contador)} <small className="text-[15px] font-semibold">/ mes</small>
+                </div>
+                <p className={`${PARRAFO} text-cuerpo`}>Para contadores con varios hogares clientes.</p>
+                <Check>Panel con todos tus clientes</Check>
+                <Check>Semáforo de renta DIAN por cliente</Check>
+                <Check>Enlace de referidos con comisión</Check>
+                <a href={urlSitio("/declarar-renta#contador")} className={`${boton("fantasma")} mt-auto`}>
+                  Ver el plan Contador
+                </a>
+              </div>
+            </div>
+          </div>
+        </Seccion>
+
+        {/* 8 · Preguntas */}
+        <Seccion>
+          <div className="grid items-start gap-7 md:grid-cols-2 md:gap-14">
+            <div>
+              <Antetitulo>Preguntas frecuentes</Antetitulo>
+              <h2 className={H2}>Lo que la gente pregunta antes de empezar</h2>
+            </div>
+            <Preguntas lista={PREGUNTAS} />
+          </div>
+        </Seccion>
+
+        {/* 9 · Cierre */}
+        <Seccion fondo="oscura">
+          <div className="flex flex-col items-center gap-6 text-center">
+            <h2 className={`${H2} max-w-[820px]`}>Este mes, sabe cuánto cuesta tu casa.</h2>
+            <p className={`${ENTRADA} max-w-[600px] text-sobre-monte`}>Crea tu hogar en 3 pasos. Es gratis para empezar.</p>
+            <a href={REGISTRO} className={boton("teja")}>
+              Crear mi hogar gratis
             </a>
           </div>
-        </section>
+        </Seccion>
       </main>
-
-      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-tenue md:px-6">
-        <p>My House · Finanzas del hogar</p>
-        <nav className="flex gap-4">
-          <Link href={urlSitio("/terminos")} className="hover:text-tinta">
-            Términos
-          </Link>
-          <Link href={urlSitio("/privacidad")} className="hover:text-tinta">
-            Privacidad
-          </Link>
-          <a href={ingreso} className="hover:text-tinta">
-            Entrar
-          </a>
-        </nav>
-      </footer>
+      <Pie />
     </div>
   );
 }

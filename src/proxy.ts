@@ -2,7 +2,7 @@ import { ipPermitida } from "@/lib/consola/ips";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { esRutaPublica } from "@/lib/rutas";
-import { APP_URL, HOST_APP, SITIO_URL, dominiosSeparados, esHostSitio } from "@/lib/dominios";
+import { APP_URL, HOST_APP, LANDINGS, SITIO_URL, dominiosSeparados, esHostSitio } from "@/lib/dominios";
 import { COOKIE_ACTIVIDAD, COOKIE_CONFIABLE, HORAS_CONFIABLE, MINUTOS_INACTIVIDAD, opcionesCookieActividad, type ClaimStaff } from "@/lib/consola/permisos";
 
 /**
@@ -115,6 +115,8 @@ export async function proxy(request: NextRequest) {
 
 /** Páginas del dominio principal además de la landing: las legales y lo que el proxy reescribe a /sitio. */
 const DEL_SITIO = new Set(["/terminos", "/privacidad"]);
+/** Landings del dominio principal que viven en /sitio/<ruta> (una por intención de búsqueda). */
+const LANDINGS_SITIO = new Set<string>(LANDINGS);
 
 /**
  * Dos dominios (decisión 60): myhousecol.co (y www) es la landing; app.myhousecol.co, la app. En el principal:
@@ -143,6 +145,10 @@ function separarDominios(request: NextRequest): NextResponse | null {
     return NextResponse.rewrite(new URL(`/sitio${request.nextUrl.search}`, request.url));
   }
   if (ruta === "/robots.txt" || ruta === "/sitemap.xml") return NextResponse.rewrite(new URL(`/sitio${ruta}`, request.url));
+  if (LANDINGS_SITIO.has(ruta)) {
+    if (esWww) return NextResponse.redirect(`${SITIO_URL}${ruta}${request.nextUrl.search}`, 308);
+    return NextResponse.rewrite(new URL(`/sitio${ruta}${request.nextUrl.search}`, request.url));
+  }
   if (ruta === "/manifest.webmanifest") return new NextResponse(null, { status: 404 });
   if (ruta === "/sitio" || ruta.startsWith("/sitio/")) return NextResponse.redirect(`${SITIO_URL}${ruta.slice("/sitio".length) || "/"}`, 308);
   if (DEL_SITIO.has(ruta) || ruta.startsWith("/legal/")) return esWww ? NextResponse.redirect(`${SITIO_URL}${ruta}${request.nextUrl.search}`, 308) : null;

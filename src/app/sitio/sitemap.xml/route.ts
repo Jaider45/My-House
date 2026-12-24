@@ -1,8 +1,10 @@
 import { SITIO_URL } from "@/lib/dominios";
 
-/** Mapa del sitio del dominio principal: la landing y las páginas legales. Las de la app no se indexan. */
+/** Mapa del sitio del dominio principal: las landings y las páginas legales. Las de la app no se indexan. */
 const PAGINAS = [
   { ruta: "/", prioridad: "1.0" },
+  { ruta: "/declarar-renta", prioridad: "0.8" },
+  { ruta: "/whatsapp", prioridad: "0.8" },
   { ruta: "/terminos", prioridad: "0.3" },
   { ruta: "/privacidad", prioridad: "0.3" },
 ];
