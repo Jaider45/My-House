@@ -30,7 +30,11 @@ export const esHostSitio = (h: string | null | undefined) => dominiosSeparados()
 export const urlApp = (ruta: string) => (dominiosSeparados() ? `${APP_URL}${ruta}` : ruta);
 
 /** Landings del dominio principal además de «/»: viven en /sitio/<ruta> y el proxy las sirve en <ruta>. */
-export const LANDINGS = ["/declarar-renta", "/whatsapp", "/plantillas-de-ahorro"] as const;
+export const LANDINGS = [
+  "/declarar-renta", "/whatsapp", "/plantillas-de-ahorro",
+  // Herramientas gratis (src/app/sitio/_comun/herramientas)
+  "/calculadoras", "/calculadora-de-liquidacion", "/calculadora-de-cesantias", "/intereses-de-cesantias", "/calculadora-de-prima", "/calculadora-de-vacaciones", "/calculadora-de-indemnizacion", "/calculadora-horas-extras", "/salario-minimo-2027", "/calculadora-salario-neto", "/seguridad-social-independientes", "/simulador-de-credito", "/simulador-cdt", "/calculadora-interes-compuesto", "/calculadora-4x1000", "/simulador-credito-de-vivienda", "/regla-50-30-20", "/fondo-de-emergencia", "/gastos-hormiga", "/como-salir-de-deudas", "/lista-de-mercado",
+] as const;
 
 /**
  * Primer segmento de las pantallas de la app. En el dominio principal, una ruta que empiece así redirige a la app

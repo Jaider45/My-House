@@ -13,17 +13,19 @@ function politicaSeguridad(): string {
   const turnstile = "https://challenges.cloudflare.com";
   // Errores y trazas del navegador van directo a la ingesta de Sentry (origen del DSN).
   const sentry = process.env.NEXT_PUBLIC_SENTRY_DSN ? new URL(process.env.NEXT_PUBLIC_SENTRY_DSN).origin : "";
+  // Google Analytics 4, solo en el sitio público (src/app/sitio/layout.tsx).
+  const analytics = ["https://www.googletagmanager.com", "https://*.google-analytics.com", "https://*.analytics.google.com"];
   const google = process.env.NEXT_PUBLIC_GOOGLE_ACTIVO === "1" ? "https://accounts.google.com" : "";
   const directivas: Record<string, string[]> = {
     "default-src": ["'self'"],
     // 'unsafe-inline': Next inyecta scripts en línea para hidratar. Quitarlo exige hashes (SRI), nunca nonce.
     // 'unsafe-eval' solo en desarrollo (React lo usa para reconstruir pilas de llamadas).
-    "script-src": ["'self'", "'unsafe-inline'", turnstile, ...(dev ? ["'unsafe-eval'"] : [])],
+    "script-src": ["'self'", "'unsafe-inline'", turnstile, analytics[0], ...(dev ? ["'unsafe-eval'"] : [])],
     "style-src": ["'self'", "'unsafe-inline'"],
-    "img-src": ["'self'", "data:", "blob:"],
+    "img-src": ["'self'", "data:", "blob:", ...analytics],
     "font-src": ["'self'"],
     // Wompi: la tarjeta se tokeniza desde el navegador (pago dentro de la app; nunca pasa por nuestro servidor).
-    "connect-src": ["'self'", supabase, turnstile, sentry, "https://production.wompi.co", "https://sandbox.wompi.co", ...(dev ? ["ws:"] : [])],
+    "connect-src": ["'self'", supabase, turnstile, sentry, ...analytics, "https://production.wompi.co", "https://sandbox.wompi.co", ...(dev ? ["ws:"] : [])],
     "frame-src": [turnstile],
     "worker-src": ["'self'"],
     "manifest-src": ["'self'"],

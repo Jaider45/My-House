@@ -194,6 +194,24 @@ export function Pie() {
           <Link href={urlSitio("/plantillas-de-ahorro")} className="hover:text-arena">
             Plantillas de ahorro
           </Link>
+          <Link href={urlSitio("/calculadoras")} className="hover:text-arena">
+            Calculadoras gratis
+          </Link>
+          <Link href={urlSitio("/calculadora-de-liquidacion")} className="hover:text-arena">
+            Calculadora de liquidación
+          </Link>
+          <Link href={urlSitio("/calculadora-de-prima")} className="hover:text-arena">
+            Calculadora de prima
+          </Link>
+          <Link href={urlSitio("/salario-minimo-2027")} className="hover:text-arena">
+            Salario mínimo 2027
+          </Link>
+          <Link href={urlSitio("/simulador-de-credito")} className="hover:text-arena">
+            Simulador de crédito
+          </Link>
+          <Link href={urlSitio("/regla-50-30-20")} className="hover:text-arena">
+            Presupuesto 50/30/20
+          </Link>
           <Link href={urlSitio("/terminos")} className="hover:text-arena">
             Términos
           </Link>

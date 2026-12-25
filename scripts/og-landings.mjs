@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { TRAZOS } from "../src/components/marca-datos.ts";
+import { TARJETAS_HERRAMIENTAS } from "../src/app/sitio/_comun/herramientas/tarjetas.ts";
 
 const CHROME = process.env.CHROME;
 if (!CHROME) throw new Error("Falta CHROME con la ruta al ejecutable de Chrome o Chromium");
@@ -18,7 +19,10 @@ const TARJETAS = [
   { nombre: "renta", antetitulo: "Declaración de renta 2027", titulo: "¿Debo declarar renta? <em>Calcula tus topes</em> en pesos.", pie: "Calculadora gratis · Año gravable 2026 · Persona por persona" },
   { nombre: "plantillas", antetitulo: "Plantillas de ahorro 2027", titulo: "Arma tu plantilla y <em>colorea cada casilla</em> que ahorras.", pie: "Gratis · Para imprimir o guardar en PDF · 1, 2, 5 y 10 millones" },
   { nombre: "whatsapp", antetitulo: "Registro de gastos", titulo: "Toma la foto. <em>Listo, quedó registrado.</em>", pie: "Escribe, sube la factura o mándala por WhatsApp" },
+  ...TARJETAS_HERRAMIENTAS,
 ];
+// Solo algunas: SOLO=nombre1,nombre2 node scripts/og-landings.mjs
+const SOLO = process.env.SOLO?.split(",");
 
 const html = (t) => `<!doctype html><html><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700&display=block" rel="stylesheet">
@@ -37,7 +41,7 @@ const html = (t) => `<!doctype html><html><head><meta charset="utf-8">
 
 const tmp = mkdtempSync(join(tmpdir(), "og-"));
 mkdirSync("public/og", { recursive: true });
-for (const t of TARJETAS) {
+for (const t of TARJETAS.filter((x) => !SOLO || SOLO.includes(x.nombre))) {
   const archivo = join(tmp, `${t.nombre}.html`);
   writeFileSync(archivo, html(t));
   const crudo = join(tmp, `${t.nombre}.png`);
