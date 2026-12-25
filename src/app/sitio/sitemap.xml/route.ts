@@ -5,6 +5,7 @@ const PAGINAS = [
   { ruta: "/", prioridad: "1.0" },
   { ruta: "/declarar-renta", prioridad: "0.8" },
   { ruta: "/whatsapp", prioridad: "0.8" },
+  { ruta: "/plantillas-de-ahorro", prioridad: "0.8" },
   { ruta: "/terminos", prioridad: "0.3" },
   { ruta: "/privacidad", prioridad: "0.3" },
 ];

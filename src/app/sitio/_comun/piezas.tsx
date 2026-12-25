@@ -191,6 +191,9 @@ export function Pie() {
           <Link href={urlSitio("/whatsapp")} className="hover:text-arena">
             Registrar por WhatsApp
           </Link>
+          <Link href={urlSitio("/plantillas-de-ahorro")} className="hover:text-arena">
+            Plantillas de ahorro
+          </Link>
           <Link href={urlSitio("/terminos")} className="hover:text-arena">
             Términos
           </Link>

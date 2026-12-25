@@ -615,7 +615,7 @@ sección Admin SaaS del lienzo «My House — Pantallas webapp», `project/Admin
     (enlaces de correos viejos) y lo demás responde el 404 de Next (un rewrite no conserva el status). SEO: título
     ≤ ~60 y descripción ≤ ~155 caracteres por landing (`metadatosLanding`), tarjeta para compartir en `public/og/`
     (`CHROME=… node scripts/og-landings.mjs`, también genera `favicon.ico`), JSON-LD Organization + SoftwareApplication
-    en «/» y FAQPage en cada landing. Renta: `ANIO` = año gravable de los topes; se declara en `ANIO + 1`. En la app, `/sitio*` va al principal. robots.txt y el
+    en «/» y FAQPage en cada landing. Renta: `ANIO` = año gravable de los topes; se declara en `ANIO + 1`. **Plantillas de ahorro** (`/plantillas-de-ahorro`, pico de búsqueda en enero): `src/lib/plantilla-ahorro.ts` (puro, sin imports: Node lo importa desde el script) reparte la meta en casillas que suman exacto (variadas: 4 valores 1-2-5 con igual número de casillas, máx. 96, barajadas con semilla; iguales: una por periodo) y dibuja la hoja A4 en SVG; `evaluarIngreso` compara la cuota mensual con el ingreso (≤ 10 % cómoda, ≤ 20 % exigente; el ingreso no sale del navegador). Generador en `_comun/generador-ahorro.tsx` (imprime solo la hoja con `@media print`); plantillas listas (`LISTAS`) en `public/plantillas` con `CHROME=… node scripts/plantillas-ahorro.mjs`. Al cambiar de año, `ANIO` de la página y la tarjeta og. En la app, `/sitio*` va al principal. robots.txt y el
     manifest ya no se excluyen del matcher del proxy. Las cookies de sesión son por host: al cambiar de dominio hay que
     volver a entrar una vez.
 

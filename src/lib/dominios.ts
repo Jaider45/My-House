@@ -30,7 +30,7 @@ export const esHostSitio = (h: string | null | undefined) => dominiosSeparados()
 export const urlApp = (ruta: string) => (dominiosSeparados() ? `${APP_URL}${ruta}` : ruta);
 
 /** Landings del dominio principal además de «/»: viven en /sitio/<ruta> y el proxy las sirve en <ruta>. */
-export const LANDINGS = ["/declarar-renta", "/whatsapp"] as const;
+export const LANDINGS = ["/declarar-renta", "/whatsapp", "/plantillas-de-ahorro"] as const;
 
 /**
  * Primer segmento de las pantallas de la app. En el dominio principal, una ruta que empiece así redirige a la app

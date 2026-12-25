@@ -16,6 +16,7 @@ const isotipo = (tam) => `<svg width="${tam}" height="${tam}" viewBox="0 0 1024 
 const TARJETAS = [
   { nombre: "inicio", antetitulo: "Control de gastos del hogar", titulo: "Sabe cuánto cuesta <em>sostener tu casa</em>, al peso.", pie: "Gratis · Sin conectar tu banco · Para toda la familia" },
   { nombre: "renta", antetitulo: "Declaración de renta 2027", titulo: "¿Debo declarar renta? <em>Calcula tus topes</em> en pesos.", pie: "Calculadora gratis · Año gravable 2026 · Persona por persona" },
+  { nombre: "plantillas", antetitulo: "Plantillas de ahorro 2027", titulo: "Arma tu plantilla y <em>colorea cada casilla</em> que ahorras.", pie: "Gratis · Para imprimir o guardar en PDF · 1, 2, 5 y 10 millones" },
   { nombre: "whatsapp", antetitulo: "Registro de gastos", titulo: "Toma la foto. <em>Listo, quedó registrado.</em>", pie: "Escribe, sube la factura o mándala por WhatsApp" },
 ];
 
