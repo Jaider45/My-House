@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { urlSitio } from "@/lib/dominios";
 import {
-  Antetitulo, DatosEstructurados, Encabezado, ENTRADA, H1, H2, H3, metadatosLanding, PARRAFO, Pie, Preguntas, REGISTRO, Seccion, boton, datosPreguntas, type Fondo,
+  Antetitulo, DatosEstructurados, datosMigas, Encabezado, ENTRADA, H1, H2, H3, metadatosLanding, Migas, PARRAFO, Pie, Preguntas, REGISTRO, Seccion, TarjetaEnlace, boton, datosPreguntas, type Fondo,
 } from "../piezas";
 import { Calculadora } from "./calculadora";
 import type { Contenido, Bloque } from "./tipos";
 import { PlanDeudas } from "./deudas";
 import { ListaMercado } from "./mercado";
-import { HERRAMIENTAS, OTRAS_PAGINAS } from "./contenidos";
+import { HERRAMIENTAS, ICONOS_RUTA, OTRAS_PAGINAS } from "./contenidos";
 
 /**
  * Plantilla de las herramientas del sitio (calculadoras y guías con herramienta, decisión 60). Cada página en
@@ -95,7 +94,7 @@ function SeccionBloque({ b, fondo }: { b: Bloque; fondo: Fondo }) {
       {b.lista ? (
         <ul className="flex flex-col gap-3">
           {b.lista.map(([h, p]) => (
-            <li key={h} className="rounded-2xl border border-borde bg-pagina p-4">
+            <li key={h} className="border-l-[3px] border-teja py-0.5 pl-4">
               <p className="text-[17px] font-bold">{h}</p>
               <p className={`${PARRAFO} mt-1 text-cuerpo`}>{p}</p>
             </li>
@@ -145,10 +144,16 @@ export function PaginaHerramienta({ h }: { h: Contenido }) {
   const todas: Pick<Contenido, "ruta" | "nombre" | "resumen">[] = [...Object.values(HERRAMIENTAS), ...OTRAS_PAGINAS];
   const relacionadas = h.relacionadas.map((r) => todas.find((x) => x.ruta === r)).filter((x) => !!x);
   const fondos: Fondo[] = ["blanca", "pagina"];
+  const migas = [
+    { texto: "Inicio", href: urlSitio("/") },
+    { texto: "Calculadoras", href: urlSitio("/calculadoras") },
+    { texto: h.nombre },
+  ];
   return (
     <div className="min-h-dvh bg-pagina text-tinta">
       <DatosEstructurados datos={datosPreguntas(h.preguntas)} />
       <DatosEstructurados datos={datosAplicacion(h)} />
+      <DatosEstructurados datos={datosMigas(migas, urlSitio(h.ruta))} />
       <main>
         <section className="bg-arena print:bg-white">
           <div className="mx-auto max-w-[1200px] px-5 md:px-10">
@@ -161,16 +166,20 @@ export function PaginaHerramienta({ h }: { h: Contenido }) {
                 ]}
                 cta={{ href: REGISTRO, texto: "Probar My House" }}
               />
-              <div className="flex max-w-[860px] flex-col gap-5 pt-6 pb-10 md:pt-12 md:pb-14">
+              <Migas items={migas} />
+              <div className="flex max-w-[860px] flex-col gap-4 pt-4 pb-7 md:gap-5 md:pt-10 md:pb-14">
                 <span className="inline-flex min-h-8 items-center self-start rounded-full border border-borde bg-elevada px-3.5 py-1 text-sm font-semibold">{h.chip}</span>
                 <h1 className={H1}>
                   {h.h1[0]}
                   {h.h1[1] ? <span className="text-teja">{h.h1[1]}</span> : null}
                   {h.h1[2] ?? ""}
                 </h1>
-                <p className={`${ENTRADA} text-cuerpo`}>{h.entrada}</p>
+                <p className="text-[16px] leading-6 text-cuerpo md:text-xl md:leading-[30px]">{h.entrada}</p>
               </div>
             </div>
+            <p className="hidden pt-2 pb-4 text-[13px] print:block">
+              {h.nombre} · My House · {urlSitio(h.ruta)} · Cálculo orientativo con las reglas de {h.actualizado}.
+            </p>
             <div id="herramienta" className="scroll-mt-6 pb-14 md:pb-24">
               <Herramienta h={h} />
             </div>
@@ -222,10 +231,7 @@ export function PaginaHerramienta({ h }: { h: Contenido }) {
                 <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {relacionadas.map((r) => (
                     <li key={r.ruta}>
-                      <Link href={urlSitio(r.ruta)} className="flex h-full flex-col gap-2 rounded-[20px] border border-borde bg-elevada p-5 transition hover:border-monte">
-                        <span className="text-[19px] leading-6 font-bold">{r.nombre}</span>
-                        <span className="text-[15px] leading-[22px] text-cuerpo">{r.resumen}</span>
-                      </Link>
+                      <TarjetaEnlace href={urlSitio(r.ruta)} titulo={r.nombre} texto={r.resumen} icono={ICONOS_RUTA[r.ruta]} />
                     </li>
                   ))}
                 </ul>

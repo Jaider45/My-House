@@ -43,3 +43,26 @@ describe("herramientas del sitio", () => {
     }
   });
 });
+
+describe("compartir y notas", () => {
+  it("parte la nota en frases sin cortar «p. m.»", async () => {
+    const { frases } = await import("./compartir");
+    expect(frases("Hora nocturna: de 7:00 p. m. a 6:00 a. m. Jornada de 42 horas. ¿Dudas? Pregunta.")).toEqual(["Hora nocturna: de 7:00 p. m. a 6:00 a. m.", "Jornada de 42 horas.", "¿Dudas? Pregunta."]);
+  });
+
+  it("el texto para compartir no repite el total", async () => {
+    const { textoParaCompartir } = await import("./compartir");
+    const t = textoParaCompartir({ destacado: { etiqueta: "Total", valor: "$10" }, filas: [{ etiqueta: "Prima", valor: "$4" }, { etiqueta: "Total", valor: "$10", fuerte: true }] }, "https://myhousecol.co/x");
+    expect(t).toBe("*Total: $10*\n• Prima: $4\n\nCálculo aproximado hecho en https://myhousecol.co/x");
+  });
+
+  it("todas las notas de las calculadoras se parten en frases completas", async () => {
+    const { frases } = await import("./compartir");
+    for (const [id, def] of Object.entries(DEFINICIONES)) {
+      const v: Valores = {};
+      for (const c of def.campos) v[c.clave] = typeof c.inicial === "function" ? c.inicial(v) : c.inicial;
+      const nota = def.calcular(v).nota;
+      if (nota) for (const f of frases(nota)) expect(f.length, id).toBeGreaterThan(8);
+    }
+  });
+});

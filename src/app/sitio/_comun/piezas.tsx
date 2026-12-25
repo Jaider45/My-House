@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icono, Logo, type NombreIcono } from "@/components/marca";
 import { urlApp, urlSitio } from "@/lib/dominios";
+import { MenuMovil } from "./menu-movil";
 
 /**
  * Piezas de las landings del dominio principal (diseño «Landing*» del lienzo «My House — Pantallas webapp»).
@@ -159,7 +160,7 @@ export function Encabezado({ enlaces, cta, oscuro }: { enlaces: Enlace[]; cta: E
       <Link href={urlSitio("/")} aria-label="My House, inicio">
         <Logo alto={34} negativo={oscuro} />
       </Link>
-      <div className="flex items-center gap-7 text-[15px] font-semibold">
+      <div className="flex items-center gap-3 text-[15px] font-semibold md:gap-7">
         {enlaces.map((e) => (
           <a key={e.href} href={e.href} className={`hidden hover:underline md:inline ${oscuro ? "text-arena" : "text-tinta"}`}>
             {e.texto}
@@ -168,8 +169,35 @@ export function Encabezado({ enlaces, cta, oscuro }: { enlaces: Enlace[]; cta: E
         <a href={cta.href} className={boton(oscuro ? "claro" : "primario", true)}>
           {cta.texto}
         </a>
+        <MenuMovil enlaces={enlaces} oscuro={oscuro} />
       </div>
     </nav>
+  );
+}
+
+/**
+ * Tarjeta que lleva a otra página: blanca, con flecha y realce al pasar el mouse, para que no se confunda con los
+ * recuadros que solo informan.
+ */
+export function TarjetaEnlace({ href, titulo, texto, icono }: { href: string; titulo: string; texto: string; icono?: NombreIcono }) {
+  return (
+    <Link
+      href={href}
+      className="group flex h-full items-start gap-4 rounded-[20px] border border-borde bg-elevada p-5 shadow-[0_1px_2px_rgba(14,44,37,0.06)] transition hover:-translate-y-0.5 hover:border-monte hover:shadow-[0_8px_24px_rgba(14,44,37,0.10)] focus-visible:border-monte"
+    >
+      {icono ? (
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-mosaico">
+          <Icono nombre={icono} tamano={22} />
+        </span>
+      ) : null}
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="text-[18px] leading-6 font-bold">{titulo}</span>
+        <span className="text-[15px] leading-[22px] text-cuerpo">{texto}</span>
+      </span>
+      <span aria-hidden="true" className="mt-0.5 text-xl leading-6 text-monte transition group-hover:translate-x-1">
+        →
+      </span>
+    </Link>
   );
 }
 
@@ -225,4 +253,39 @@ export function Pie() {
       </div>
     </footer>
   );
+}
+
+type Miga = { texto: string; href?: string };
+
+/** Migas de pan (Inicio › Calculadoras › …). La última es la página actual y no lleva enlace. */
+export function Migas({ items }: { items: Miga[] }) {
+  return (
+    <nav aria-label="Estás en" className="pt-1 text-[14px] leading-5 text-cuerpo">
+      <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {items.map((m, i) => (
+          <li key={m.texto} className="flex items-center gap-2">
+            {i ? <span aria-hidden="true">›</span> : null}
+            {m.href ? (
+              <Link href={m.href} className="underline-offset-2 hover:text-tinta hover:underline">
+                {m.texto}
+              </Link>
+            ) : (
+              <span aria-current="page" className="font-semibold text-tinta">
+                {m.texto}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+/** JSON-LD BreadcrumbList de las migas (la última sin enlace usa `actual`). */
+export function datosMigas(items: Miga[], actual: string) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((m, i) => ({ "@type": "ListItem", position: i + 1, name: m.texto, item: m.href ?? actual })),
+  };
 }
