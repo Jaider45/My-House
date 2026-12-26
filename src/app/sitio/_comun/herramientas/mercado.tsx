@@ -1,5 +1,6 @@
 "use client";
 
+import { evento } from "../medicion";
 import { useState } from "react";
 
 /**
@@ -43,7 +44,10 @@ export function ListaMercado() {
         #lista-imprimible { position: absolute; inset: 0; }
       }`}</style>
       <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <button type="button" onClick={() => window.print()} className="inline-flex h-12 items-center rounded-xl bg-monte px-6 text-[16px] font-bold text-arena hover:bg-[#1b4a3e]">
+        <button type="button" onClick={() => {
+            evento("compartir_resultado", { metodo: "imprimir", herramienta: "mercado" });
+            window.print();
+          }} className="inline-flex h-12 items-center rounded-xl bg-monte px-6 text-[16px] font-bold text-arena hover:bg-[#1b4a3e]">
           Imprimir o guardar en PDF
         </button>
         <label className="inline-flex items-center gap-2 text-[15px] font-semibold">

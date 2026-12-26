@@ -4,8 +4,9 @@ import { Icono } from "@/components/marca";
 import { ResumenMes, PanelDeudas, PanelMetas, PanelPagosFijos, PanelPresupuesto, Chip } from "./_comun/maquetas";
 import {
   Antetitulo, Check, DatosEstructurados, Encabezado, ENTRADA, H1, H2, H3, IconoCaja, INGRESO, metadatosLanding, PARRAFO, Pie,
-  Preguntas, REGISTRO, Seccion, Tarjeta, Telefono, Ventana, boton, datosPreguntas,
+  Preguntas, REGISTRO, Seccion, Tarjeta, TarjetaEnlace, Telefono, Ventana, boton, datosPreguntas,
 } from "./_comun/piezas";
+import { HERRAMIENTAS, ICONOS_RUTA, OTRAS_PAGINAS } from "./_comun/herramientas/contenidos";
 import { obtenerPrecios } from "./_comun/precios";
 import { VistasApp } from "./_comun/vistas";
 
@@ -13,6 +14,16 @@ import { VistasApp } from "./_comun/vistas";
  * Landing principal de myhousecol.co (diseño «LandingMinimo», decisión 60): el número mínimo del hogar.
  * Estática; los precios salen de `planes` con caché de una hora. Otras landings: /declarar-renta y /whatsapp.
  */
+
+/** Las herramientas más buscadas, enlazadas desde la principal (ayudan a que Google las encuentre y valore). */
+const HERRAMIENTAS_INICIO = [
+  HERRAMIENTAS.liquidacion,
+  HERRAMIENTAS.prima,
+  HERRAMIENTAS.intereses,
+  HERRAMIENTAS.credito,
+  HERRAMIENTAS.presupuesto,
+  ...OTRAS_PAGINAS.filter((p) => p.ruta === "/plantillas-de-ahorro"),
+];
 
 const TITULO = "App para el control de gastos del hogar, gratis · My House";
 const DESCRIPCION =
@@ -63,6 +74,7 @@ export default async function LandingMinimo() {
             enlaces={[
               { href: "#como", texto: "Cómo funciona" },
               { href: "#planes", texto: "Planes" },
+              { href: urlSitio("/calculadoras"), texto: "Calculadoras" },
               { href: INGRESO, texto: "Entrar" },
             ]}
             cta={{ href: REGISTRO, texto: "Crear mi hogar" }}
@@ -286,6 +298,28 @@ export default async function LandingMinimo() {
                 </a>
               </div>
             </div>
+          </div>
+        </Seccion>
+
+        {/* 7b · Herramientas gratis (enlaces internos a las calculadoras) */}
+        <Seccion fondo="arena" id="calculadoras">
+          <div className="flex flex-col gap-8">
+            <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+              <div className="max-w-[720px]">
+                <Antetitulo>Gratis, sin registrarte</Antetitulo>
+                <h2 className={H2}>Calculadoras para las cuentas de la casa</h2>
+              </div>
+              <a href={urlSitio("/calculadoras")} className={boton("fantasma", true)}>
+                Ver las 20 calculadoras →
+              </a>
+            </div>
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {HERRAMIENTAS_INICIO.map((h) => (
+                <li key={h.ruta}>
+                  <TarjetaEnlace href={urlSitio(h.ruta)} titulo={h.nombre} texto={h.resumen} icono={ICONOS_RUTA[h.ruta]} />
+                </li>
+              ))}
+            </ul>
           </div>
         </Seccion>
 

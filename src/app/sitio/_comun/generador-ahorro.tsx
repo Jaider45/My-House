@@ -1,5 +1,6 @@
 "use client";
 
+import { evento } from "./medicion";
 import { useMemo, useState } from "react";
 import {
   casillas, cuota, evaluarIngreso, METAS, nombrePeriodo, normalizarMeta, periodos, pesos, PLAZOS, svgPlantilla, type Esfuerzo, type Estilo, type Frecuencia,
@@ -171,7 +172,10 @@ export function GeneradorAhorro() {
           Para juntar <b>{pesos(opciones.meta)}</b> en {meses} meses necesitas apartar unos <b>{pesos(cuota(opciones.meta, meses, frecuencia))}</b> cada{" "}
           {nombrePeriodo(frecuencia)} ({p} {nombrePeriodo(frecuencia, p !== 1)}). Tu plantilla tiene {n} casillas.
         </p>
-        <button type="button" onClick={() => window.print()} className="inline-flex h-14 items-center justify-center rounded-xl bg-monte px-7 text-[17px] font-bold text-arena hover:bg-[#1b4a3e]">
+        <button type="button" onClick={() => {
+            evento("compartir_resultado", { metodo: "imprimir", herramienta: "plantilla-ahorro" });
+            window.print();
+          }} className="inline-flex h-14 items-center justify-center rounded-xl bg-monte px-7 text-[17px] font-bold text-arena hover:bg-[#1b4a3e]">
           Imprimir o guardar en PDF
         </button>
         <p className="-mt-3 text-sm text-cuerpo">En el celular, elige «Guardar como PDF» en la ventana de impresión.</p>

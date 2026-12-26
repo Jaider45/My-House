@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { NombreIcono } from "@/components/marca";
+import { evento } from "../_comun/medicion";
 import { TarjetaEnlace } from "../_comun/piezas";
 
 /**
@@ -34,6 +35,19 @@ export function BuscadorCalculadoras({ items, populares, cabecera, titulo, later
   const [q, setQ] = useState("");
   const palabras = normal(q).split(/\s+/).filter(Boolean);
   const hallados = palabras.length ? items.filter((i) => palabras.every((p) => normal(`${i.nombre} ${i.claves}`).includes(p))) : [];
+  const enviado = useRef("");
+
+  // Búsqueda (evento recomendado «search» de GA4) cuando la persona deja de escribir 1,2 s; sin repetir el mismo texto.
+  const termino = palabras.join(" ");
+  const cuantos = hallados.length;
+  useEffect(() => {
+    if (termino.length < 2 || termino === enviado.current) return;
+    const t = setTimeout(() => {
+      enviado.current = termino;
+      evento("search", { search_term: termino.slice(0, 60), resultados: cuantos });
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [termino, cuantos]);
 
   return (
     <>
@@ -65,7 +79,7 @@ export function BuscadorCalculadoras({ items, populares, cabecera, titulo, later
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[14px] font-semibold text-cuerpo">Las más usadas:</span>
                   {populares.map((p) => (
-                    <a key={p.href} href={p.href} className="inline-flex min-h-10 items-center rounded-full border border-borde bg-pagina px-3.5 text-[14px] font-semibold hover:border-monte">
+                    <a key={p.href} href={p.href} onClick={() => evento("clic_popular", { herramienta: p.nombre })} className="inline-flex min-h-10 items-center rounded-full border border-borde bg-pagina px-3.5 text-[14px] font-semibold hover:border-monte">
                       {p.nombre}
                     </a>
                   ))}

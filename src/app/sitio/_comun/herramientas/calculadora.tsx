@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { evento } from "../medicion";
 import { frases, textoParaCompartir } from "./compartir";
 import { DEFINICIONES, type Campo, type IdCalculadora, type Resultado, type Tono, type Valor, type Valores } from "./definiciones";
 
@@ -56,7 +57,7 @@ function useBarraResultado() {
   return { caja, panel, ver };
 }
 
-function Acciones({ resultado }: { resultado: Resultado }) {
+function Acciones({ resultado, herramienta }: { resultado: Resultado; herramienta: string }) {
   const [copiado, setCopiado] = useState(false);
   const url = () => `${window.location.origin}${window.location.pathname}`;
   const boton = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-borde bg-elevada px-4 text-[15px] font-semibold text-tinta transition hover:border-monte";
@@ -65,7 +66,10 @@ function Acciones({ resultado }: { resultado: Resultado }) {
       <button
         type="button"
         className={`${boton} col-span-2`}
-        onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(textoParaCompartir(resultado, url()))}`, "_blank", "noopener")}
+        onClick={() => {
+          evento("compartir_resultado", { metodo: "whatsapp", herramienta });
+          window.open(`https://wa.me/?text=${encodeURIComponent(textoParaCompartir(resultado, url()))}`, "_blank", "noopener");
+        }}
       >
         <svg viewBox="0 0 24 24" width={18} height={18} fill="currentColor" aria-hidden="true" className="text-[#1f8f4e]">
           <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.6.3-.2.2-.8.8-.8 2s.8 2.3 1 2.5c.1.2 1.7 2.6 4.1 3.6 1.5.7 2.1.7 2.9.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z" />
@@ -77,6 +81,7 @@ function Acciones({ resultado }: { resultado: Resultado }) {
         className={boton}
         onClick={async () => {
           try {
+            evento("compartir_resultado", { metodo: "copiar", herramienta });
             await navigator.clipboard.writeText(textoParaCompartir(resultado, url()).replace(/\*/g, ""));
             setCopiado(true);
             setTimeout(() => setCopiado(false), 2500);
@@ -87,7 +92,10 @@ function Acciones({ resultado }: { resultado: Resultado }) {
       >
         {copiado ? "¡Copiado!" : "Copiar resultado"}
       </button>
-      <button type="button" className={boton} onClick={() => window.print()}>
+      <button type="button" className={boton} onClick={() => {
+          evento("compartir_resultado", { metodo: "imprimir", herramienta });
+          window.print();
+        }}>
         Imprimir o PDF
       </button>
       <span className="sr-only" aria-live="polite">
@@ -163,11 +171,17 @@ export function Calculadora({ id }: { id: IdCalculadora }) {
   const filas = resultado.filas.filter((f) => !(f.fuerte && f.valor === resultado.destacado.valor));
   const nota = resultado.nota ? frases(resultado.nota) : [];
 
-  const cambiar = (clave: string, valor: Valor) =>
+  const usada = useRef(false);
+  const cambiar = (clave: string, valor: Valor) => {
+    if (!usada.current) {
+      usada.current = true;
+      evento("usar_calculadora", { herramienta: id, campo: clave });
+    }
     setEstado((e) => {
       const tocados = new Set(e.tocados).add(clave);
       return { tocados, valores: iniciales(def.campos, { ...e.valores, [clave]: valor }, tocados) };
     });
+  };
 
   return (
     <div ref={caja} className="grid grid-cols-1 items-start gap-6 rounded-3xl border border-borde bg-elevada p-5 text-tinta md:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10">
@@ -233,7 +247,7 @@ export function Calculadora({ id }: { id: IdCalculadora }) {
             ))}
           </ul>
         ) : null}
-        <Acciones resultado={resultado} />
+        <Acciones resultado={resultado} herramienta={id} />
       </div>
 
       {resultado.tabla ? (
@@ -278,7 +292,10 @@ export function Calculadora({ id }: { id: IdCalculadora }) {
           <button
             type="button"
             tabIndex={ver ? 0 : -1}
-            onClick={() => document.getElementById(`${base}-resultado`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            onClick={() => {
+              evento("ver_detalle", { herramienta: id });
+              document.getElementById(`${base}-resultado`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
             className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-arena px-4 text-[15px] font-bold text-monte"
           >
             Ver detalle <span aria-hidden="true">↓</span>

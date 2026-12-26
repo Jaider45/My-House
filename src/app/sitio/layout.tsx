@@ -1,6 +1,7 @@
 import Script from "next/script";
 import type { ReactNode } from "react";
 import { dominiosSeparados } from "@/lib/dominios";
+import { MedicionClics } from "./_comun/medicion-clics";
 
 /**
  * Google Analytics 4 solo en el sitio público (myhousecol.co). La app no se mide: es privada y tiene datos financieros.
@@ -12,6 +13,7 @@ export default function LayoutSitio({ children }: { children: ReactNode }) {
   return (
     <>
       {children}
+      <MedicionClics />
       {dominiosSeparados() ? (
         <>
           <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} strategy="afterInteractive" />
