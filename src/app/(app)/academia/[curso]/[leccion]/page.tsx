@@ -6,12 +6,14 @@ import { BotonGuia } from "@/components/guia/boton-guia";
 import { BotonEnviar } from "@/components/ui/boton-enviar";
 import { FormularioEstado } from "@/components/ui/formulario-estado";
 import { obtenerContexto, obtenerUsuario } from "@/lib/sesion";
-import { avanceCurso, claveLeccion, leccionDe, leerVistasAcademia, type Bloque } from "@/lib/academia";
+import { avanceCurso, claveLeccion, esVideoPropio, leccionDe, leerVistasAcademia, portadaVideo, type Bloque } from "@/lib/academia";
+import { obtenerAlmacenAcademia } from "@/lib/almacenamiento";
 import { cargarCursos } from "@/lib/academia/servidor";
 import { Calificar } from "./calificar";
 import { guiaPorId } from "@/lib/guias";
 import { calificarLeccion, marcarLeccion } from "../../acciones";
 import { Repaso } from "./repaso";
+import { Reproductor } from "./reproductor";
 
 export async function generateMetadata({ params }: PageProps<"/academia/[curso]/[leccion]">) {
   const { curso, leccion } = await params;
@@ -79,7 +81,7 @@ export default async function Leccion({ params }: PageProps<"/academia/[curso]/[
           </p>
           <h1 className="text-[26px] leading-8 font-bold md:text-[34px] md:leading-10">{l.leccion.titulo}</h1>
           {l.leccion.bloques.map((b, i) => (
-            <Bloque key={i} b={b} contador={ctx.miembro.rol === "contador"} />
+            <Bloque key={i} b={b} titulo={l.leccion.titulo} contador={ctx.miembro.rol === "contador"} />
           ))}
           <Calificar clave={claveLeccion(l.curso.slug, l.leccion.slug)} accion={calificarLeccion} />
           <div className="flex flex-wrap justify-between gap-2.5 pt-2">
@@ -104,10 +106,22 @@ export default async function Leccion({ params }: PageProps<"/academia/[curso]/[
   );
 }
 
+/** Video propio: enlace firmado de 6 horas. Si el almacén falla, la lección se sigue pudiendo leer. */
+async function VideoPropio({ ruta, titulo }: { ruta: string; titulo: string }) {
+  const portada = portadaVideo(ruta);
+  const urls = await obtenerAlmacenAcademia()
+    .then((a) => a.urlsLectura([ruta, portada], 6 * 3600))
+    .catch(() => null);
+  const src = urls?.get(ruta);
+  if (!src) return <p className="rounded-2xl border border-borde bg-elevada px-5 py-[18px] text-sm text-cuerpo">El video no está disponible en este momento. Puedes seguir con la lectura.</p>;
+  return <Reproductor key={ruta} src={src} portada={urls?.get(portada)} titulo={titulo} />;
+}
+
 /** Un bloque de la lectura. Las guías de registrar se ocultan al contador (su rol es de solo lectura). */
-function Bloque({ b, contador }: { b: Bloque; contador: boolean }) {
+function Bloque({ b, titulo, contador }: { b: Bloque; titulo: string; contador: boolean }) {
   if ("p" in b) return <p className="text-[17px] leading-7 text-[#2d3a36]">{b.p}</p>;
   if ("h2" in b) return <h2 className="mt-2 text-[22px] leading-7 font-bold">{b.h2}</h2>;
+  if ("video" in b && esVideoPropio(b.video.url)) return <VideoPropio ruta={b.video.url} titulo={titulo} />;
   if ("video" in b)
     return (
       <a href={b.video.url} target="_blank" rel="noreferrer" className="flex items-center gap-4 rounded-2xl bg-monte px-5 py-[18px] text-arena hover:bg-monte/90">

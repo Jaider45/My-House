@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { avanceCurso, buscar as buscarEn, claveLeccion, continuar as continuarEn, leccionDe as leccionEn, leerVistasAcademia as leerEn } from ".";
+import { avanceCurso, buscar as buscarEn, claveLeccion, continuar as continuarEn, esVideoPropio, portadaVideo, leccionDe as leccionEn, leerVistasAcademia as leerEn } from ".";
 import { CURSOS_INICIALES as CURSOS } from "./semilla";
-import { bloquesATexto, textoABloques } from "./texto";
+import { bloquesATexto, problemasLeccion, textoABloques } from "./texto";
 
 const leccionDe = (c: string, l: string) => leccionEn(CURSOS, c, l);
 const buscar = (q: string) => buscarEn(CURSOS, q);
@@ -87,5 +87,20 @@ describe("editor de lecciones", () => {
         const orden = (bs: typeof l.bloques) => bs.map((b) => JSON.stringify(b)).sort();
         expect(orden(vuelta), `${c.slug}/${l.slug}`).toEqual(orden(l.bloques));
       }
+  });
+});
+
+describe("videos propios", () => {
+  it("solo acepta archivos .mp4 de la carpeta academia (nunca el archivo de un hogar)", () => {
+    expect(esVideoPropio("academia/01-fondo-de-emergencia.mp4")).toBe(true);
+    for (const x of ["academia/../8a1f/comprobantes/x.mp4", "8a1f/comprobantes/x.mp4", "academia/x.jpg", "academia/a/b.mp4", "https://youtube.com/watch?v=1", "/academia/x.mp4", "academia/x.mp4\n"])
+      expect(esVideoPropio(x), x).toBe(false);
+  });
+  it("la portada usa el mismo nombre", () => expect(portadaVideo("academia/01-fondo.mp4")).toBe("academia/01-fondo.jpg"));
+  it("se puede publicar con archivo propio o enlace https, no con otra cosa", () => {
+    const p = (url: string) => problemasLeccion("Título de prueba", 3, [{ video: { url, duracion: "1:00" } }]);
+    expect(p("academia/01-fondo.mp4")).toEqual([]);
+    expect(p("https://youtube.com/x")).toEqual([]);
+    expect(p("otra/cosa.mp4")).toHaveLength(1);
   });
 });

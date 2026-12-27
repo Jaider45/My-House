@@ -15,6 +15,7 @@ function politicaSeguridad(): string {
   const sentry = process.env.NEXT_PUBLIC_SENTRY_DSN ? new URL(process.env.NEXT_PUBLIC_SENTRY_DSN).origin : "";
   // Google Analytics 4, solo en el sitio público (src/app/sitio/layout.tsx).
   const analytics = ["https://www.googletagmanager.com", "https://*.google-analytics.com", "https://*.analytics.google.com"];
+  const r2 = "https://*.r2.cloudflarestorage.com";
   const google = process.env.NEXT_PUBLIC_GOOGLE_ACTIVO === "1" ? "https://accounts.google.com" : "";
   const directivas: Record<string, string[]> = {
     "default-src": ["'self'"],
@@ -22,7 +23,9 @@ function politicaSeguridad(): string {
     // 'unsafe-eval' solo en desarrollo (React lo usa para reconstruir pilas de llamadas).
     "script-src": ["'self'", "'unsafe-inline'", turnstile, analytics[0], ...(dev ? ["'unsafe-eval'"] : [])],
     "style-src": ["'self'", "'unsafe-inline'"],
-    "img-src": ["'self'", "data:", "blob:", ...analytics],
+    "img-src": ["'self'", "data:", "blob:", supabase, r2, ...analytics],
+    // Videos de la Academia: archivos privados con URL firmada (R2, o Supabase Storage en local).
+    "media-src": ["'self'", supabase, r2],
     "font-src": ["'self'"],
     // Wompi: la tarjeta se tokeniza desde el navegador (pago dentro de la app; nunca pasa por nuestro servidor).
     "connect-src": ["'self'", supabase, turnstile, sentry, ...analytics, "https://production.wompi.co", "https://sandbox.wompi.co", ...(dev ? ["ws:"] : [])],

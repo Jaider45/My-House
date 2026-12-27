@@ -53,6 +53,15 @@ export const GLOSARIO: { termino: string; texto: string }[] = [
   { termino: "Pronóstico de cierre", texto: "Cuánto habrás gastado el último día del mes si sigues al mismo ritmo." },
 ];
 
+/**
+ * Video guardado en nuestro almacén (carpeta `academia/`, no en YouTube ni Vimeo): se ve dentro de la lección. El
+ * formato es estricto a propósito: la app firma esa ruta, y nunca debe poder apuntar al archivo de un hogar.
+ */
+export const esVideoPropio = (url: string) => /^academia\/[a-z0-9][a-z0-9-]*\.mp4$/.test(url);
+
+/** Imagen de portada del video: mismo nombre, en .jpg. */
+export const portadaVideo = (ruta: string) => ruta.replace(/\.mp4$/, ".jpg");
+
 export const claveLeccion = (curso: string, leccion: string) => `${curso}/${leccion}`;
 
 export const cursoPorSlug = (cursos: Curso[], slug: string) => cursos.find((c) => c.slug === slug);

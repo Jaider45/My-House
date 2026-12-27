@@ -115,6 +115,20 @@ export async function obtenerAlmacen(): Promise<Almacen> {
   return almacenSupabase();
 }
 
+/**
+ * Videos y portadas de la Academia: bucket privado aparte (variables ACADEMIA_R2_*), con llaves que no alcanzan los
+ * archivos de los hogares. Sin esas variables (local) usa el almacén de siempre.
+ */
+export async function obtenerAlmacenAcademia(): Promise<Pick<Almacen, "urlsLectura">> {
+  const config = configR2({
+    endpoint: process.env.ACADEMIA_R2_ENDPOINT,
+    bucket: process.env.ACADEMIA_R2_BUCKET,
+    access_key_id: process.env.ACADEMIA_R2_ACCESS_KEY_ID,
+    secret_access_key: process.env.ACADEMIA_R2_SECRET_ACCESS_KEY,
+  });
+  return config ? almacenS3(config) : obtenerAlmacen();
+}
+
 // ───────────────────────────── confirmar lo que subió el navegador ─────────────────────────────
 
 type Supa = { rpc: ReturnType<typeof crearClienteServicio>["rpc"] };

@@ -206,7 +206,7 @@ export function EditorLeccion({
         </div>
         {formato.has("video") && (
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_160px]">
-            <Campo etiqueta="Video (YouTube, Vimeo…)" name="video_url" defaultValue={extras.video?.url} placeholder="https://youtube.com/…" />
+            <Campo etiqueta="Video (archivo propio o enlace)" name="video_url" defaultValue={extras.video?.url} placeholder="academia/01-fondo-de-emergencia.mp4" />
             <Campo etiqueta="Duración" name="video_duracion" defaultValue={extras.video?.duracion} placeholder="6:24" />
           </div>
         )}

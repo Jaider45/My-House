@@ -1,4 +1,4 @@
-import type { Bloque } from "./index";
+import { esVideoPropio, type Bloque } from "./index";
 
 /**
  * Editor de lecciones (Consola → Academia): el contenido se escribe como texto y lo demás en campos.
@@ -74,7 +74,7 @@ export function problemasLeccion(titulo: string, minutos: number, bloques: Bloqu
   if (!(minutos >= 1 && minutos <= 60)) p.push("El tiempo de lectura va de 1 a 60 minutos.");
   if (!bloques.some((b) => "p" in b || "video" in b)) p.push("Agrega contenido o un video.");
   for (const b of bloques) {
-    if ("video" in b && !/^https:\/\//.test(b.video.url)) p.push("El video necesita una dirección https://.");
+    if ("video" in b && !esVideoPropio(b.video.url) && !/^https:\/\//.test(b.video.url)) p.push("El video necesita una dirección https:// o un archivo academia/nombre.mp4.");
     if ("plantilla" in b && !/^https:\/\//.test(b.plantilla.url)) p.push("La plantilla necesita una dirección https://.");
     if ("aplica" in b && !b.aplica.href.startsWith("/")) p.push("«Aplícalo en My House» abre una pantalla de la app (ruta que empieza por /).");
     if ("quiz" in b && (b.quiz.correcta < 0 || b.quiz.correcta >= b.quiz.opciones.length)) p.push("Marca cuál es la respuesta correcta del repaso.");

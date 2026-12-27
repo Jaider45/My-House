@@ -218,6 +218,10 @@ con 1 GB en el plan gratuito). El navegador sube directo al bucket con URLs firm
    `node scripts/migrar-soportes-r2.mjs` y, cuando revises que los soportes se ven en Renta DIAN, otra vez con
    `--borrar`. Es idempotente.
 
+**Videos de la Academia:** van en otro bucket privado, en la carpeta `academia/` (`nombre.mp4` y su portada
+`nombre.jpg`), con las variables `ACADEMIA_R2_*` en Vercel. En Consola → Academia, el campo Video de la lección lleva
+`academia/nombre.mp4`: se ve dentro de la lección con una URL firmada de 6 horas.
+
 Costo de R2: 10 GB y las descargas gratis; luego unos US$0,015 por GB al mes.
 
 ### 2.4 Dos dominios: landing y app (decisión 60)
