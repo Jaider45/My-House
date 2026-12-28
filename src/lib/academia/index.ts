@@ -95,16 +95,6 @@ export function avanceCurso(curso: Curso, vistas: Set<string>) {
   };
 }
 
-/** «Sigue donde ibas»: el curso empezado y sin terminar con más avance. */
-export function continuar(cursos: Curso[], vistas: Set<string>) {
-  return (
-    cursos
-      .map((c) => ({ curso: c, ...avanceCurso(c, vistas) }))
-      .filter((a) => a.hechas > 0 && !a.completo)
-      .sort((a, b) => b.porcentaje - a.porcentaje)[0] ?? null
-  );
-}
-
 /** Búsqueda simple en títulos y textos de las lecciones (sin tildes ni mayúsculas). */
 export function buscar(cursos: Curso[], texto: string) {
   const n = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");

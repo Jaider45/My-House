@@ -5,11 +5,12 @@ import { revalidatePath } from "next/cache";
 import { obtenerUsuario } from "@/lib/sesion";
 import { cargarCursos } from "@/lib/academia/servidor";
 import { mensajeError, type Estado } from "@/lib/acciones";
+import { armarNiveles, hrefPaso, pasoDe } from "@/lib/academia/niveles";
 import { claveLeccion, leccionDe, leerVistasAcademia } from "@/lib/academia";
 
 /**
  * Marca una lección como vista (preferencia de la persona en `user_metadata.academia`, como las guías) y sigue con
- * la siguiente del curso o vuelve a la Academia si era la última.
+ * la siguiente del curso (o del nivel, si venía por «Tu camino») o vuelve a la Academia si era la última.
  */
 export async function marcarLeccion(_: Estado, datos: FormData): Promise<Estado> {
   const { supabase } = await obtenerUsuario();
@@ -27,6 +28,8 @@ export async function marcarLeccion(_: Estado, datos: FormData): Promise<Estado>
   // Para las métricas de la consola (personas que aprenden, finalización).
   await supabase.rpc("academia_vista", { p_clave: clave });
   revalidatePath("/academia", "layout");
+  const paso = datos.get("camino") === "1" ? pasoDe(armarNiveles(cursos), l.curso.slug, l.leccion.slug) : null;
+  if (paso) redirect(paso.siguiente ? hrefPaso(paso.siguiente) : `/academia?nivel=${paso.nivel.numero}`);
   redirect(l.siguiente ? `/academia/${l.curso.slug}/${l.siguiente.slug}` : `/academia?terminado=${l.curso.slug}`);
 }
 

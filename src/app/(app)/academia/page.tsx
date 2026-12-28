@@ -4,8 +4,10 @@ import { Icono, type NombreIcono } from "@/components/marca";
 import { BotonGuia } from "@/components/guia/boton-guia";
 import { obtenerContexto, obtenerUsuario } from "@/lib/sesion";
 import { guiasPara, leerVistas } from "@/lib/guias";
-import { GLOSARIO, TEMAS, avanceCurso, buscar, continuar, cursoPorSlug, leerVistasAcademia, type Curso, type Tema } from "@/lib/academia";
+import { GLOSARIO, TEMAS, avanceCurso, buscar, cursoPorSlug, leerVistasAcademia, type Curso, type Tema } from "@/lib/academia";
 import { PORQUE, cargarCursos, recomendaciones as cargarRecomendaciones } from "@/lib/academia/servidor";
+import { armarNiveles, avanceNivel, fueraDelCamino, hrefPaso, seguirCamino } from "@/lib/academia/niveles";
+import { Camino } from "./camino";
 import { Talleres, type Taller } from "./talleres";
 import { OfertaEnLugar } from "@/components/ofertas-app";
 
@@ -39,6 +41,7 @@ export default async function Academia({ searchParams }: PageProps<"/academia">)
   const tema = typeof sp.tema === "string" ? sp.tema : "";
   const q = typeof sp.q === "string" ? sp.q.slice(0, 80) : "";
   const terminado = typeof sp.terminado === "string" ? cursoPorSlug(CURSOS, sp.terminado) : undefined;
+  const niveles = armarNiveles(CURSOS);
   const vistas = new Set(leerVistasAcademia(user.user_metadata, CURSOS));
   const guiasVistas = new Set(leerVistas(user.user_metadata));
 
@@ -51,8 +54,16 @@ export default async function Academia({ searchParams }: PageProps<"/academia">)
     icono: r.icono as NombreIcono,
   }));
 
-  const seguir = continuar(CURSOS, vistas);
-  const cursos = tema && tema in TEMAS ? CURSOS.filter((c) => c.tema === tema) : CURSOS;
+  const nivelTerminado = niveles.find((n) => String(n.numero) === sp.nivel && avanceNivel(n, vistas).completo);
+  const abierto = seguirCamino(niveles, vistas);
+  const seguir = abierto?.siguiente && {
+    ...abierto,
+    titulo: `Nivel ${abierto.nivel.numero}: ${abierto.nivel.titulo} · ${abierto.siguiente.leccion.titulo}`,
+    href: hrefPaso(abierto.siguiente),
+  };
+  // En «Todo» manda el camino por niveles; aparte van solo las rutas con lecciones que no están en él.
+  const enTema = tema in TEMAS;
+  const cursos = enTema ? CURSOS.filter((c) => c.tema === tema) : fueraDelCamino(CURSOS);
   const resultados = q ? buscar(CURSOS, q) : [];
   const verCursos = !q && tema !== "glosario" && tema !== "guias" && tema !== "talleres";
   const verGuias = !q && (tema === "" || tema === "guias" || tema === "app");
@@ -65,6 +76,8 @@ export default async function Academia({ searchParams }: PageProps<"/academia">)
       <OfertaEnLugar lugar="academia" />
       <div className="flex flex-col gap-5">
         {terminado && <Aviso tipo="ok">¡Terminaste «{terminado.titulo}»! Sigue con otra ruta cuando quieras.</Aviso>}
+
+        {nivelTerminado && <Aviso tipo="ok">¡Terminaste el nivel {nivelTerminado.numero}, «{nivelTerminado.titulo}»!{abierto ? " Ya puedes seguir con el que viene." : ""}</Aviso>}
 
         <section className="grid grid-cols-1 items-center gap-5 rounded-[20px] border border-[#efe7db] bg-arena p-5 md:p-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-7">
           <div className="flex flex-col gap-3.5">
@@ -91,29 +104,24 @@ export default async function Academia({ searchParams }: PageProps<"/academia">)
             </form>
           </div>
           {seguir ? (
-            <Link href={`/academia/${seguir.curso.slug}/${seguir.siguiente!.slug}`} className="flex flex-col gap-3 rounded-2xl border border-borde bg-elevada p-[18px] text-tinta">
-              <span className="text-[13px] text-tenue">Sigue donde ibas</span>
-              <b className="text-lg leading-6">
-                {seguir.curso.titulo} · Lección {seguir.curso.lecciones.indexOf(seguir.siguiente!) + 1}: {seguir.siguiente!.titulo}
-              </b>
+            <Link href={seguir.href} className="flex flex-col gap-3 rounded-2xl border border-borde bg-elevada p-[18px] text-tinta">
+              <span className="text-[13px] text-tenue">{vistas.size ? "Sigue donde ibas" : "Empieza por aquí"}</span>
+              <b className="text-lg leading-6">{seguir.titulo}</b>
               <Barra porcentaje={seguir.porcentaje} tono="marca" gruesa />
               <span className="flex items-center justify-between gap-3">
                 <span className="text-[13px] text-tenue">
                   {seguir.hechas} de {seguir.total} lecciones · faltan {seguir.faltanMinutos} min
                 </span>
-                <span className={clasesBoton("primario", "h-9 px-3 text-sm")}>Continuar</span>
+                <span className={clasesBoton("primario", "h-9 px-3 text-sm")}>{vistas.size ? "Continuar" : "Empezar"}</span>
               </span>
             </Link>
           ) : (
-            <Link href="/academia/empieza/registrar" className="flex flex-col gap-3 rounded-2xl border border-borde bg-elevada p-[18px] text-tinta">
-              <span className="text-[13px] text-tenue">Empieza por aquí</span>
-              <b className="text-lg leading-6">Empieza con My House · Lección 1: Registra un gasto en 10 segundos</b>
-              <Barra porcentaje={0} tono="marca" gruesa />
-              <span className="flex items-center justify-between gap-3">
-                <span className="text-[13px] text-tenue">5 lecciones · 12 min</span>
-                <span className={clasesBoton("primario", "h-9 px-3 text-sm")}>Empezar</span>
-              </span>
-            </Link>
+            niveles.length > 0 && (
+              <div className="flex flex-col gap-2 rounded-2xl border border-borde bg-elevada p-[18px]">
+                <b className="text-lg leading-6">¡Terminaste todo el camino!</b>
+                <span className="text-sm leading-[21px] text-cuerpo">Vuelve a cualquier lección cuando la necesites.</span>
+              </div>
+            )
           )}
         </section>
 
@@ -153,7 +161,9 @@ export default async function Academia({ searchParams }: PageProps<"/academia">)
           </section>
         )}
 
-        {!q && !tema && (
+        {!q && !tema && niveles.length > 0 && <Camino niveles={niveles} vistas={vistas} actual={abierto?.nivel.numero} />}
+
+        {!q && !tema && recomendaciones.length > 0 && (
           <section className="flex flex-col gap-2.5">
             <Encabezado titulo="Recomendado para ti" detalle="Según cómo va tu hogar" />
             {recomendaciones.slice(0, 3).map((r) => (
@@ -174,7 +184,7 @@ export default async function Academia({ searchParams }: PageProps<"/academia">)
 
         {verCursos && cursos.length > 0 && (
           <section className="flex flex-col gap-3">
-            <Encabezado titulo="Rutas de aprendizaje" detalle={`${cursos.length} ${cursos.length === 1 ? "curso escrito" : "cursos escritos"}`} />
+            <Encabezado titulo={enTema ? "Rutas de aprendizaje" : "Más para aprender"} detalle={`${cursos.length} ${cursos.length === 1 ? "ruta" : "rutas"}`} />
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5 xl:grid-cols-3">
               {cursos.map((c) => {
                 const a = avanceCurso(c, vistas);

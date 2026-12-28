@@ -9,6 +9,8 @@ import { obtenerContexto, obtenerUsuario } from "@/lib/sesion";
 import { avanceCurso, claveLeccion, esVideoPropio, leccionDe, leerVistasAcademia, portadaVideo, type Bloque } from "@/lib/academia";
 import { obtenerAlmacenAcademia } from "@/lib/almacenamiento";
 import { cargarCursos } from "@/lib/academia/servidor";
+import { armarNiveles, avanceNivel, hrefPaso, pasoDe } from "@/lib/academia/niveles";
+import { MarcaPaso } from "../../marca-paso";
 import { Calificar } from "./calificar";
 import { guiaPorId } from "@/lib/guias";
 import { calificarLeccion, marcarLeccion } from "../../acciones";
@@ -22,48 +24,43 @@ export async function generateMetadata({ params }: PageProps<"/academia/[curso]/
 }
 
 /** Lección (diseño «Lección»): temario con avance a la izquierda y la lectura con su repaso a la derecha. */
-export default async function Leccion({ params }: PageProps<"/academia/[curso]/[leccion]">) {
-  const p = await params;
+export default async function Leccion({ params, searchParams }: PageProps<"/academia/[curso]/[leccion]">) {
+  const [p, sp] = await Promise.all([params, searchParams]);
   const [ctx, { user, supabase }] = await Promise.all([obtenerContexto(), obtenerUsuario()]);
   const cursos = await cargarCursos(supabase);
   const l = leccionDe(cursos, p.curso, p.leccion);
   if (!l) notFound();
   const vistas = new Set(leerVistasAcademia(user.user_metadata, cursos));
-  const a = avanceCurso(l.curso, vistas);
-  const vista = vistas.has(claveLeccion(l.curso.slug, l.leccion.slug));
+  const clave = claveLeccion(l.curso.slug, l.leccion.slug);
+  const vista = vistas.has(clave);
+  // Con ?camino=1 el temario y «seguir» van por el nivel; sin él, por la ruta de la lección.
+  const paso = sp.camino === "1" ? pasoDe(armarNiveles(cursos), l.curso.slug, l.leccion.slug) : null;
+  const a = paso ? avanceNivel(paso.nivel, vistas) : avanceCurso(l.curso, vistas);
+  const pasos = paso
+    ? paso.nivel.pasos.map((x) => ({ clave: x.clave, titulo: x.leccion.titulo, href: hrefPaso(x) }))
+    : l.curso.lecciones.map((x) => ({ clave: claveLeccion(l.curso.slug, x.slug), titulo: x.titulo, href: `/academia/${l.curso.slug}/${x.slug}` }));
+  const indice = pasos.findIndex((x) => x.clave === clave);
+  const anterior = pasos[indice - 1];
+  const siguiente = pasos[indice + 1];
 
   return (
     <div className="flex flex-col gap-4">
       <Link href="/academia" className="text-sm font-semibold text-cuerpo hover:underline">
-        ← Academia · {l.curso.titulo}
+        ← Academia · {paso ? `Nivel ${paso.nivel.numero}: ${paso.nivel.titulo}` : l.curso.titulo}
       </Link>
       <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[300px_minmax(0,1fr)]">
         <aside className="order-2 flex flex-col gap-3 lg:order-1">
-          <nav aria-label="Lecciones del curso" className="rounded-2xl border border-borde bg-elevada p-2">
-            {l.curso.lecciones.map((x, i) => {
-              const hecha = vistas.has(claveLeccion(l.curso.slug, x.slug));
-              const actual = x.slug === l.leccion.slug;
+          <nav aria-label={paso ? "Lecciones del nivel" : "Lecciones del curso"} className="rounded-2xl border border-borde bg-elevada p-2">
+            {pasos.map((x, i) => {
+              const actual = x.clave === clave;
               return (
                 <Link
-                  key={x.slug}
-                  href={`/academia/${l.curso.slug}/${x.slug}`}
+                  key={x.clave}
+                  href={x.href}
                   aria-current={actual ? "page" : undefined}
                   className={cx("flex items-center gap-2.5 rounded-[10px] p-2.5 text-sm leading-[19px]", actual ? "bg-seleccion font-bold" : "hover:bg-mosaico")}
                 >
-                  <span
-                    className={cx(
-                      "inline-flex size-6 shrink-0 items-center justify-center rounded-full border-2 text-[11px] font-bold",
-                      hecha ? "border-ok bg-ok text-white" : actual ? "border-monte bg-monte text-arena" : "border-control",
-                    )}
-                  >
-                    {hecha ? (
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                        <path d="M5 12l5 5 9-10" />
-                      </svg>
-                    ) : (
-                      i + 1
-                    )}
-                  </span>
+                  <MarcaPaso numero={i + 1} hecha={vistas.has(x.clave)} actual={actual} />
                   {x.titulo}
                 </Link>
               );
@@ -77,17 +74,17 @@ export default async function Leccion({ params }: PageProps<"/academia/[curso]/[
 
         <article className="order-1 flex max-w-[760px] flex-col gap-[18px] lg:order-2">
           <p className="text-xs leading-4 font-bold tracking-[0.12em] uppercase">
-            Lección {l.indice + 1} de {l.curso.lecciones.length} · {l.leccion.minutos} min de lectura
+            Lección {indice + 1} de {pasos.length} · {l.leccion.minutos} min de lectura
           </p>
           <h1 className="text-[26px] leading-8 font-bold md:text-[34px] md:leading-10">{l.leccion.titulo}</h1>
           {l.leccion.bloques.map((b, i) => (
             <Bloque key={i} b={b} titulo={l.leccion.titulo} contador={ctx.miembro.rol === "contador"} />
           ))}
-          <Calificar clave={claveLeccion(l.curso.slug, l.leccion.slug)} accion={calificarLeccion} />
+          <Calificar clave={clave} accion={calificarLeccion} />
           <div className="flex flex-wrap justify-between gap-2.5 pt-2">
-            {l.anterior ? (
-              <Link href={`/academia/${l.curso.slug}/${l.anterior.slug}`} className={clasesBoton("fantasma")}>
-                ← Lección {l.indice}
+            {anterior ? (
+              <Link href={anterior.href} className={clasesBoton("fantasma")}>
+                ← Lección {indice}
               </Link>
             ) : (
               <span />
@@ -95,8 +92,9 @@ export default async function Leccion({ params }: PageProps<"/academia/[curso]/[
             <FormularioEstado accion={marcarLeccion} className="flex flex-col items-end gap-2">
               <input type="hidden" name="curso" value={l.curso.slug} />
               <input type="hidden" name="leccion" value={l.leccion.slug} />
+              {paso && <input type="hidden" name="camino" value="1" />}
               <BotonEnviar pendiente="Guardando…">
-                {l.siguiente ? (vista ? "Seguir →" : "Marcar como vista y seguir →") : vista ? "Volver a la Academia" : "Marcar como vista y terminar"}
+                {siguiente ? (vista ? "Seguir →" : "Marcar como vista y seguir →") : vista ? "Volver a la Academia" : "Marcar como vista y terminar"}
               </BotonEnviar>
             </FormularioEstado>
           </div>

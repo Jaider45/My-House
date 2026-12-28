@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { avanceCurso, buscar as buscarEn, claveLeccion, continuar as continuarEn, esVideoPropio, portadaVideo, leccionDe as leccionEn, leerVistasAcademia as leerEn } from ".";
+import { avanceCurso, buscar as buscarEn, claveLeccion, esVideoPropio, portadaVideo, leccionDe as leccionEn, leerVistasAcademia as leerEn } from ".";
 import { CURSOS_INICIALES as CURSOS } from "./semilla";
 import { bloquesATexto, problemasLeccion, textoABloques } from "./texto";
 
 const leccionDe = (c: string, l: string) => leccionEn(CURSOS, c, l);
 const buscar = (q: string) => buscarEn(CURSOS, q);
-const continuar = (v: Set<string>) => continuarEn(CURSOS, v);
 const leerVistasAcademia = (m: unknown) => leerEn(m, CURSOS);
 import { guiaPorId } from "@/lib/guias";
 
@@ -61,8 +60,6 @@ describe("avance", () => {
     expect(a.hechas).toBe(1);
     expect(a.siguiente?.slug).toBe(pareja.lecciones[1].slug);
     expect(a.faltanMinutos).toBe(pareja.lecciones.slice(1).reduce((s, l) => s + l.minutos, 0));
-    expect(continuar(vistas)?.curso.slug).toBe("pareja");
-    expect(continuar(new Set())).toBeNull();
   });
 
   it("anterior y siguiente dentro del curso", () => {
