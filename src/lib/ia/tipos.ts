@@ -22,6 +22,8 @@ export type PeticionEstructurada<T extends z.ZodType> = {
   esfuerzoBajo?: boolean;
   /** Recibe los tokens usados (para el costo de la consola → IA). */
   alUsar?: (uso: UsoIa) => void;
+  /** Corta la llamada (tiempo máximo o la persona canceló). */
+  senal?: AbortSignal;
 };
 
 /** Tokens de una llamada al modelo. */
@@ -30,3 +32,5 @@ export type UsoIa = { modelo: string; entrada: number; salida: number };
 /** Error con mensaje listo para la familia. */
 export class ErrorIa extends Error {}
 export class RespuestaCortada extends ErrorIa {}
+/** La lectura se pasó del tiempo máximo o la persona la canceló. */
+export class LecturaCortada extends ErrorIa {}

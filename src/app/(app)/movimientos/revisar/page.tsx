@@ -1,10 +1,12 @@
+import { comercioVacio } from "@/lib/comprobantes/faltantes";
 import { CuadroIcono, EnlaceBoton, Explicacion, Titulo, Vacio } from "@/components/ui";
 import { obtenerContexto } from "@/lib/sesion";
 import { formatearCOP } from "@/lib/dinero";
 import { formatearFecha, formatearMes, hoy, mesDe } from "@/lib/fechas";
 import { opcionesCategoria, type Categoria } from "@/lib/categorias";
 import { iconoCategoria } from "@/lib/categorias/iconos";
-import { FormularioResolver } from "../../comprobantes/formularios";
+import { ResolverRapido, type Catalogo } from "../../comprobantes/formularios";
+import type { Recibo } from "../../comprobantes/tipos";
 import { PestanasMovimientos } from "../../pestanas-secciones";
 import { BotonGuia } from "@/components/guia/boton-guia";
 import { iaDelHogar } from "@/lib/ia";
@@ -33,9 +35,19 @@ export default async function PorRevisar() {
     ctx.supabase.from("tax_tags").select("codigo, nombre").eq("pais", ctx.hogar.pais),
   ]);
   const cats = (categorias ?? []) as Categoria[];
-  const opcionesCats = [...opcionesCategoria(cats, "gasto"), ...opcionesCategoria(cats, "ingreso")];
-  const catPorNombre = new Map(cats.map((c) => [c.nombre.toLowerCase(), c.id]));
-  const ctaPorNombre = new Map((cuentas ?? []).map((c) => [c.nombre.toLowerCase(), c.id]));
+  const catalogo: Catalogo = {
+    categorias: { gasto: opcionesCategoria(cats, "gasto"), ingreso: opcionesCategoria(cats, "ingreso") },
+    cuentas: (cuentas ?? []).map((c) => ({ id: c.id, etiqueta: c.nombre })),
+    deudas: [],
+    categoriasDeudas: [],
+    recientes: { gasto: [], ingreso: [] },
+    porNombre: {
+      categoria: Object.fromEntries(cats.map((c) => [c.nombre.toLowerCase(), c.id])),
+      cuenta: Object.fromEntries((cuentas ?? []).map((c) => [c.nombre.toLowerCase(), c.id])),
+      deuda: {},
+    },
+    hoy: fecha,
+  };
   const lista = pendientes ?? [];
   const nombreMes = formatearMes(mes).replace(/ de \d{4}$/, "");
 
@@ -65,7 +77,7 @@ export default async function PorRevisar() {
                   <div className="flex flex-wrap items-center gap-3">
                     <CuadroIcono nombre={iconoCategoria(d.categoria ?? d.comercio, d.tipo === "ingreso" ? "ingreso" : "gasto")} tamano={44} />
                     <div className="min-w-[180px] flex-1">
-                      <b className="text-[17px]">{d.comercio || r.nombre_archivo || "Comprobante"}</b>
+                      <b className="text-[17px]">{(!comercioVacio(d.comercio) && d.comercio) || r.nombre_archivo || "Comprobante"}</b>
                       <span className="block text-[13px] text-tenue">
                         {[d.fecha ? formatearFecha(d.fecha) : "Sin fecha", d.cuenta, r.nombre_archivo].filter(Boolean).join(" · ")}
                       </span>
@@ -77,18 +89,9 @@ export default async function PorRevisar() {
                       </b>
                     ) : null}
                   </div>
-                  {r.pregunta && <b className="text-[15px]">{r.pregunta}</b>}
+                  {r.pregunta && !ctx.puedeEditar && <b className="text-[15px]">{r.pregunta}</b>}
                   {ctx.puedeEditar && (
-                    <FormularioResolver
-                      id={r.id}
-                      monto={d.total ?? null}
-                      fecha={d.fecha ?? null}
-                      categoria={d.categoria ? (catPorNombre.get(d.categoria.toLowerCase()) ?? null) : null}
-                      cuenta={d.cuenta ? (ctaPorNombre.get(d.cuenta.toLowerCase()) ?? null) : null}
-                      categorias={opcionesCats}
-                      cuentas={(cuentas ?? []).map((c) => ({ id: c.id, etiqueta: c.nombre }))}
-                      hoy={fecha}
-                    />
+                    <ResolverRapido recibo={{ ...r, estado: "por_revisar", transaction_id: null, datos: d } as Recibo} catalogo={catalogo} />
                   )}
                 </section>
               );

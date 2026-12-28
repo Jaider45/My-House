@@ -732,7 +732,7 @@ export const GUIAS: readonly Guia[] = [
       },
       {
         ruta: "/comprobantes",
-        objetivo: '[data-guia="asistente-revisar"], [data-guia="reglas"]',
+        objetivo: '[data-guia="asistente-panel"], [data-guia="asistente-revisar"], [data-guia="reglas"]',
         titulo: "Por revisar y reglas",
         texto: "Si le falta un dato, lo deja por revisar. Y lo que confirmas lo aprende: la próxima vez categoriza ese comercio solo.",
       },

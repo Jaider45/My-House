@@ -18,7 +18,7 @@ import {
 } from "./esquemas";
 import { leerIntegracion } from "@/lib/integraciones/servidor";
 import { llaveDe, NOMBRE_PROVEEDOR, resolverIa, type ConfigIa, type Entorno } from "./proveedores";
-import { ErrorIa, RespuestaCortada, type Archivo, type PeticionEstructurada, type UsoIa } from "./tipos";
+import { ErrorIa, LecturaCortada, RespuestaCortada, type Archivo, type PeticionEstructurada, type UsoIa } from "./tipos";
 
 /**
  * Lectura de comprobantes y extractos con IA (visión + PDF, salida estructurada), con Claude o con GPT.
@@ -28,6 +28,7 @@ import { ErrorIa, RespuestaCortada, type Archivo, type PeticionEstructurada, typ
 
 export { CategorizacionMovimientos, LecturaComprobante, LecturaExtracto, type ContextoCategorizacion, type ContextoLectura } from "./esquemas";
 export type { Archivo, UsoIa } from "./tipos";
+export { LecturaCortada } from "./tipos";
 export type { ConfigIa } from "./proveedores";
 
 export class IaNoConfigurada extends Error {
@@ -87,9 +88,18 @@ async function pedir<T extends z.ZodType>(ia: ConfigIa, p: Omit<PeticionEstructu
     return await adaptador.pedirEstructurado({ ...p, modelo: ia.modelo, llave });
   } catch (e) {
     if (e instanceof RespuestaCortada) throw e;
+    if (p.senal?.aborted) {
+      const motivo = p.senal.reason as { name?: string } | undefined;
+      throw new LecturaCortada(
+        motivo?.name === "TimeoutError" ? "Se demoró demasiado leyéndolo. Intenta de nuevo; si es una foto, que se vea nítida y completa." : "Cancelaste la lectura.",
+      );
+    }
     throw new ErrorIa(explicarError(e, ia));
   }
 }
+
+/** Tiempo máximo para leer un comprobante. */
+export const SEGUNDOS_LECTURA = 60;
 
 /** Lee un comprobante (foto o PDF) o un mensaje de texto con un gasto. */
 export async function leerComprobante(
@@ -97,9 +107,13 @@ export async function leerComprobante(
   entrada: { archivo?: Archivo; texto?: string },
   contexto: ContextoLectura,
   alUsar?: (uso: UsoIa) => void,
+  cancelar?: AbortSignal,
 ): Promise<LecturaComprobante> {
+  // Un comprobante no debería tardar más de un minuto: si pasa, se corta y la persona puede reintentar.
+  const tope = AbortSignal.timeout(SEGUNDOS_LECTURA * 1000);
   return pedir(ia, {
     alUsar,
+    senal: cancelar ? AbortSignal.any([cancelar, tope]) : tope,
     sistema: sistemaComprobante(contexto),
     archivo: entrada.archivo,
     texto: mensajeComprobante({ conArchivo: Boolean(entrada.archivo), texto: entrada.texto }),

@@ -143,6 +143,19 @@ sección Admin SaaS del lienzo «My House — Pantallas webapp», `project/Admin
     en `merchant_rules`). Duplicado = mismo tipo y monto a ±2 días: se adjunta como soporte en lugar de crear otro
     movimiento. Los extractos en PDF se convierten en filas (fecha, descripción, valor) que el importador trata como
     CSV. Las fotos se comprimen a 1600 px en el navegador antes de subirlas.
+    **Chat en vivo** (2026-12-27, `/comprobantes` = «Asistente»): el navegador sube los archivos y llama
+    `POST /api/asistente` (`atenderMensaje` en `comprobantes/atender.ts`, compartido con Registrar → «Foto o PDF»), que
+    responde una línea JSON por evento (`EventoAsistente`: inicio, paso de cada comprobante, cada uno apenas queda listo y
+    la respuesta). No es acción de servidor: Next las ejecuta de a una y no transmiten. La ruta revisa `Origin` (CSRF).
+    Cada lectura tiene tope de `SEGUNDOS_LECTURA` (60) y se corta si la persona cancela (`senal` hasta el SDK); el archivo
+    queda en el recibo para «Volver a leer» (`reintentarComprobante`). Siempre se guarda una respuesta del asistente,
+    también si falla. El texto de la respuesta es corto (`textoRespuesta`): el detalle va en la tarjeta. Al revisar,
+    `ResolverRapido` pregunta solo lo que falta.
+    **Lo que falta lo pregunta la app, no el modelo** (`src/lib/comprobantes/faltantes.ts`, puro): el modelo lee una vez;
+    si el JSON trae vacío el total, la fecha, el comercio («No especificado», «Pago»… cuentan como vacío:
+    `comercioVacio`) o la categoría, `decidir` lo deja por revisar con la pregunta de la app (`preguntaDe`) y el chat la
+    hace una a una (lugar → total → fecha → categoría con chips), sin otra llamada a la IA. La pregunta del modelo solo
+    se usa si todo está pero la confianza es baja. El lugar escrito llega a `resolverComprobante` (`comercio`).
     **Proveedores**: Anthropic (`anthropic.ts`, streaming + `fallbacks: "default"`, `effort: low` solo en Opus/Sonnet)
     y OpenAI (`openai.ts`, Responses API, `zodTextFormat` estricto, `store: false`). Mismo contrato
     (`pedirEstructurado`), mismos esquemas y textos (`esquemas.ts`). Llaves solo en el servidor (`ANTHROPIC_API_KEY`,

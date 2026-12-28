@@ -5,7 +5,7 @@ import * as z from "zod/v4";
 export const LecturaComprobante = z.object({
   es_comprobante: z.boolean().describe("false si la imagen o el texto no describe un pago, compra o ingreso"),
   tipo: z.enum(["gasto", "ingreso"]),
-  comercio: z.string().describe("Nombre corto del comercio, persona o entidad (p. ej. «Éxito Calle 80», «Enel»)"),
+  comercio: z.string().describe("Nombre corto del comercio, persona o entidad (p. ej. «Éxito Calle 80», «Enel»). Si un mensaje escrito no lo dice, lo que se compró o pagó («Almuerzo», «Gasolina»). Si no hay ni comercio ni qué se compró, cadena vacía \"\": la app se lo pregunta a la persona. Nunca inventes un relleno («No especificado», «Pago», «Pago por identificar»)"),
   fecha: z.string().nullable().describe("Fecha del pago en formato YYYY-MM-DD, o null si no se lee"),
   total: z.number().int().nullable().describe("Total pagado en pesos colombianos, entero y positivo, sin centavos; null si no se lee"),
   categoria: z.string().nullable().describe("Exactamente uno de los nombres de categoría dados, o null si ninguno encaja"),

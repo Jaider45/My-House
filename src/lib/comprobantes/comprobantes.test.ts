@@ -47,6 +47,8 @@ describe("decidir", () => {
   it("pide revisión si falta el total, la fecha o la categoría", () => {
     expect(decidir({ ...lectura, total: null }, opciones)).toMatchObject({ accion: "revisar", pregunta: "¿Cuánto fue el total?" });
     expect(decidir({ ...lectura, fecha: "2026-12-01" }, opciones)).toMatchObject({ accion: "revisar", pregunta: "¿De qué fecha es?" });
+    expect(decidir({ ...lectura, comercio: "No especificado" }, opciones)).toMatchObject({ accion: "revisar", comercio: "", pregunta: "¿En qué lugar realizaste la compra?" });
+    expect(decidir({ ...lectura, categoria: null, pregunta: "¿Qué compraste?" }, opciones)).toMatchObject({ accion: "revisar", pregunta: "¿Cuál es la categoría de este gasto?" });
     expect(decidir({ ...lectura, categoria: "Ferretería" }, opciones)).toMatchObject({ accion: "revisar", category_id: null });
   });
 

@@ -129,6 +129,20 @@ export async function unirSiExiste(ctx: Ctx, d: Extract<Decision, { accion: "reg
   return { ...r, pagoFijo: par.motivo === "pago_fijo" };
 }
 
+/** Pasos de un comprobante mientras se procesa. */
+export type PasoRecibo = "leyendo" | "revisando";
+
+/** Crea el comprobante en estado «procesando». */
+export async function crearRecibo(ctx: Ctx, archivo?: ArchivoSubido) {
+  const { data, error } = await ctx.supabase
+    .from("receipts")
+    .insert({ household_id: ctx.hogar.id, nombre_archivo: archivo?.nombre ?? null, mime: archivo?.mime ?? "text/plain" })
+    .select("id")
+    .single();
+  if (error) throw new Error(mensajeError(error));
+  return data.id;
+}
+
 /** Lee un comprobante (archivo o texto), decide y lo registra, adjunta o deja por revisar. */
 export async function procesar(
   ctx: Ctx,
@@ -136,20 +150,23 @@ export async function procesar(
   almacen: Almacen | null,
   entrada: { archivo?: ArchivoSubido; texto?: string; origen?: "ocr" | "whatsapp" },
   usos: UsoIa[],
+  opciones: {
+    /** Recibo ya creado con `crearRecibo` (el chat lo muestra «leyendo» antes de procesarlo). */
+    recibo?: string;
+    /** Avisa en qué va: el chat lo muestra en vivo. */
+    alPaso?: (paso: PasoRecibo) => void;
+    cancelar?: AbortSignal;
+  } = {},
 ): Promise<Resultado> {
   const fecha = hoy();
-  const { data: recibo, error } = await ctx.supabase
-    .from("receipts")
-    .insert({ household_id: ctx.hogar.id, nombre_archivo: entrada.archivo?.nombre ?? null, mime: entrada.archivo?.mime ?? "text/plain" })
-    .select("id")
-    .single();
-  if (error) throw new Error(mensajeError(error));
+  const recibo = { id: opciones.recibo ?? (await crearRecibo(ctx, entrada.archivo)) };
 
   const actualizar = (cambios: Database["public"]["Tables"]["receipts"]["Update"]) => ctx.supabase.from("receipts").update(cambios).eq("id", recibo.id);
   try {
     if (!cat.ia) throw new IaNoConfigurada();
     // El archivo ya está en el bucket (lo subió el navegador): la IA lo lee por una URL firmada.
     const archivoPath = entrada.archivo?.ruta ?? null;
+    opciones.alPaso?.("leyendo");
     const lectura = await leerComprobante(
         cat.ia,
         {
@@ -166,7 +183,9 @@ export async function procesar(
           hogar: cat.hogar,
         },
         (uso) => usos.push(uso),
+        opciones.cancelar,
       );
+    opciones.alPaso?.("revisando");
     const cuentaPorDefecto = cat.cuentas.find((c) => c.tipo !== "tarjeta")?.id ?? cat.cuentas[0]?.id ?? null;
     const d = decidir(lectura, { ...cat, hoy: fecha, cuentaPorDefecto, fechaPorDefecto: entrada.archivo ? null : fecha });
     const datos = { ...lectura, confianza: lectura.confianza };
@@ -201,7 +220,8 @@ export async function procesar(
   } catch (e) {
     const texto = e instanceof Error ? e.message : "No pude leer el comprobante.";
     await Promise.all([
-      actualizar({ estado: "error", pregunta: texto }),
+      // El archivo queda guardado para poder reintentar sin volver a subirlo.
+      actualizar({ estado: "error", pregunta: texto, archivo_path: entrada.archivo?.ruta ?? null }),
       registrarError(ctx, "ia", texto, { recibo: recibo.id, mime: entrada.archivo?.mime ?? "text/plain", proveedor: cat.ia?.proveedor ?? null, modelo: cat.ia?.modelo ?? null }),
     ]);
     if (e instanceof IaNoConfigurada) throw e;

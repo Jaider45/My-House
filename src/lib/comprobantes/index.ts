@@ -1,5 +1,8 @@
 import { normalizarDescripcion } from "@/lib/importacion";
 import { parsearFecha } from "@/lib/fechas";
+import { comercioVacio, faltantes, preguntaDe } from "./faltantes";
+
+export { comercioVacio, faltantes, preguntaDe, type Faltante } from "./faltantes";
 
 /** Lo que devuelve el modelo (ver src/lib/ia). Se repite aquí para que esta lógica no dependa del SDK. */
 export type Lectura = {
@@ -133,21 +136,20 @@ export function decidir(
   const fechaValida = fecha && fecha <= o.hoy ? fecha : !l.fecha && o.fechaPorDefecto ? o.fechaPorDefecto : null;
   const monto = l.total && l.total > 0 ? Math.round(l.total) : null;
 
-  const faltante = !monto
-    ? "¿Cuánto fue el total?"
-    : !fechaValida
-      ? "¿De qué fecha es?"
-      : !category_id
-        ? `¿En qué categoría va ${l.comercio || "este pago"}?`
-        : !regla && l.confianza < (o.umbral ?? CONFIANZA_MINIMA)
-          ? (l.pregunta ?? "¿Confirmas estos datos?")
-          : null;
+  // Lo que falta lo pregunta la app con sus palabras (no se vuelve a llamar al modelo); la pregunta del modelo solo
+  // se usa cuando todo está pero la lectura es dudosa.
+  const falta = faltantes({ monto, fecha: fechaValida, comercio: l.comercio, categoria: category_id })[0];
+  const pregunta = falta
+    ? preguntaDe(falta, l.tipo)
+    : !regla && l.confianza < (o.umbral ?? CONFIANZA_MINIMA)
+      ? (l.pregunta ?? "¿Confirmas estos datos?")
+      : null;
 
   return {
-    accion: faltante ? "revisar" : "registrar",
-    pregunta: faltante ? (l.pregunta && faltante !== "¿Confirmas estos datos?" ? l.pregunta : faltante) : null,
+    accion: pregunta ? "revisar" : "registrar",
+    pregunta,
     tipo: l.tipo,
-    comercio: l.comercio.trim().slice(0, 200),
+    comercio: comercioVacio(l.comercio) ? "" : l.comercio.trim().slice(0, 200),
     fecha: fechaValida,
     monto,
     category_id,
