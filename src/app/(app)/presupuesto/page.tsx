@@ -115,7 +115,7 @@ async function Contenido({ searchParams }: { searchParams: Promise<Record<string
             )}
             <BotonGuia id="presupuesto" />
             {ctx.puedeEditar && !editar && (
-              <AccionPrincipal href={`/presupuesto?${mes !== mesActual ? `mes=${mes}&` : ""}nuevo=1`} guia="agregar-presupuesto">
+              <AccionPrincipal href={`/presupuesto?${mes !== mesActual ? `mes=${mes}&` : ""}nuevo=1`} guia="agregar-presupuesto" corto="Agregar">
                 Agregar presupuesto
               </AccionPrincipal>
             )}
@@ -269,7 +269,9 @@ async function Contenido({ searchParams }: { searchParams: Promise<Record<string
 
           <div className="flex flex-col gap-2.5 md:hidden">
             {lista.map((f) => (
-              <section key={f.id} className="flex flex-col gap-2.5 rounded-2xl border border-borde bg-elevada p-4">
+              // El detalle (fijos, variable, promedio, pronóstico) se abre al tocar la tarjeta: la lista queda limpia.
+              <details key={f.id} className="group rounded-2xl border border-borde bg-elevada">
+                <summary className="flex cursor-pointer list-none flex-col gap-2.5 rounded-2xl p-4 transition-colors active:bg-mosaico [&::-webkit-details-marker]:hidden">
                 <div className="flex items-center gap-3">
                   <CuadroIcono nombre={iconoCategoria(f.nombre)} tono={SEMAFORO[f.semaforo].tono} />
                   <b className="min-w-0 flex-1 truncate text-[15px]">{f.nombre}</b>
@@ -284,10 +286,28 @@ async function Contenido({ searchParams }: { searchParams: Promise<Record<string
                     {f.diferencia < 0 ? `Pasado por ${formatearCOP(-f.diferencia)}` : `Quedan ${formatearCOP(f.diferencia)}`}
                   </span>
                 </div>
-                <p className="text-[13px] text-cuerpo">
-                  Fijos {formatearCOP(f.fijos)} · Variable {formatearCOP(f.adicional)} · Prom. 3 meses {formatearCOP(f.promedio3)} · Pronóstico {formatearCOP(f.pronostico)}
-                </p>
-              </section>
+                <span className="-mb-1 flex items-center justify-center gap-1 text-[13px] font-semibold text-cuerpo">
+                  <span className="group-open:hidden">Ver detalle</span>
+                  <span className="hidden group-open:inline">Ocultar detalle</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="transition-transform group-open:rotate-180">
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </span>
+                </summary>
+                <dl className="mx-4 mb-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-divisor pt-3 text-sm">
+                  {[
+                    ["Fijos", f.fijos],
+                    ["Variable", f.adicional],
+                    ["Promedio 3 meses", f.promedio3],
+                    ["Pronóstico de cierre", f.pronostico],
+                  ].map(([etiqueta, valor]) => (
+                    <div key={etiqueta}>
+                      <dt className="text-[13px] text-cuerpo">{etiqueta}</dt>
+                      <dd className="font-semibold">{formatearCOP(valor as number)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
             ))}
             {ctx.puedeEditar && (
               <EnlaceBoton href={`/presupuesto?mes=${mes}&editar=1`} variante="secundario" className="w-full">

@@ -292,12 +292,20 @@ export function IconoMas({ tamano = 20 }: { tamano?: number }) {
 }
 
 /** Acción principal de una pantalla (Nueva deuda, Agregar cuenta…), también en celular: el botón flotante siempre es «Registrar». */
-export function AccionPrincipal({ href, children, guia }: { href: string; children: ReactNode; guia?: string }) {
+export function AccionPrincipal({ href, children, guia, corto }: { href: string; children: ReactNode; guia?: string; corto?: string }) {
   return (
     <span className="contents">
-      <Link href={href} scroll={false} data-guia={guia} className={clasesBoton("primario")}>
+      <Link href={href} scroll={false} data-guia={guia} aria-label={corto && typeof children === "string" ? children : undefined} className={clasesBoton("primario")}>
         <IconoMas />
-        {children}
+        {/* En celular, `corto` deja el selector de mes, la ayuda y la acción en una sola fila del encabezado. */}
+        {corto ? (
+          <>
+            <span className="md:hidden">{corto}</span>
+            <span className="max-md:hidden">{children}</span>
+          </>
+        ) : (
+          children
+        )}
       </Link>
     </span>
   );
@@ -464,7 +472,11 @@ export function SelectorMes({
           <path d="M15 6l-6 6 6 6" />
         </svg>
       </Link>
-      <span className="min-w-32 text-center text-[15px] font-semibold first-letter:uppercase">
+      {/* En celular el título ya dice el mes: aquí basta «Dic 2026», así caben la ayuda y la acción al lado. */}
+      <span className="min-w-[72px] text-center text-[15px] font-semibold first-letter:uppercase md:hidden">
+        {etiqueta.replace(/^(\p{L}{3})\p{L}*/u, "$1")}
+      </span>
+      <span className="min-w-32 text-center text-[15px] font-semibold first-letter:uppercase max-md:hidden">
         {etiqueta}
       </span>
       {siguiente ? (

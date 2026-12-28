@@ -116,7 +116,7 @@ async function Contenido({ searchParams }: { searchParams: Promise<Record<string
               </FormularioAccion>
             )}
             {ctx.puedeEditar && (
-              <AccionPrincipal href={`/recurrentes?${mes !== mesDe(fecha) ? `mes=${mes}&` : ""}nuevo=1`} guia="nuevo-pago-fijo">
+              <AccionPrincipal href={`/recurrentes?${mes !== mesDe(fecha) ? `mes=${mes}&` : ""}nuevo=1`} guia="nuevo-pago-fijo" corto="Nuevo">
                 Nuevo pago fijo
               </AccionPrincipal>
             )}

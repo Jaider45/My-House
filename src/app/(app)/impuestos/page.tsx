@@ -140,7 +140,7 @@ async function Contenido({ searchParams }: { searchParams: Promise<Params> }) {
         accion={
           <>
           <BotonGuia id="renta" />
-          <AccionPrincipal href={`/reporte-renta?anio=${anio}`}>Exportar para el contador</AccionPrincipal>
+          <AccionPrincipal href={`/reporte-renta?anio=${anio}`} corto="Exportar">Exportar para el contador</AccionPrincipal>
           {personas.length > 1 && (
             <div role="group" aria-label="Persona" className="inline-flex gap-1 rounded-[10px] bg-mosaico p-1">
               {personas.map((p) => (
