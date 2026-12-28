@@ -13,7 +13,7 @@ import { formatearDia, formatearMes, hoy, mesDe, rangoMes, sumarDias, sumarMeses
 import { resumirMes, type TotalCategoria } from "@/lib/finanzas";
 import type { Categoria } from "@/lib/categorias";
 import { iconoCategoria } from "@/lib/categorias/iconos";
-import { cargarSemaforo, type SemaforoAnio } from "@/lib/impuestos/servidor";
+import { anioRenta, cargarSemaforo, type SemaforoAnio } from "@/lib/impuestos/servidor";
 import { cargarPlan } from "@/lib/presupuesto/servidor";
 import { entradasPorCategoria, filasPresupuesto } from "@/lib/presupuesto";
 import type { NombreIcono } from "@/components/marca";
@@ -42,7 +42,6 @@ async function Tablero({ searchParams }: { searchParams: Promise<Record<string, 
   const mes = typeof sp.mes === "string" && /^\d{4}-\d{2}$/.test(sp.mes) ? sp.mes : mesActual;
   const { desde, hasta } = rangoMes(mes);
 
-  const anio = Number(mesActual.slice(0, 4));
   // Lo que esta persona eligió ver en su Inicio (user_metadata.panel): solo se pide a la base lo que se muestra.
   const panel = leerPanel((await obtenerUsuario()).user.user_metadata);
   const pide = datosNecesarios(panel);
@@ -68,7 +67,7 @@ async function Tablero({ searchParams }: { searchParams: Promise<Record<string, 
         .lte("fecha", sumarDias(hoyISO, 15))
         .order("fecha")
         .limit(6),
-      pide.semaforo ? cargarSemaforo(ctx, anio) : Promise.resolve(null),
+      pide.semaforo ? anioRenta(ctx).then((a) => cargarSemaforo(ctx, a)) : Promise.resolve(null),
       cargarExtras(ctx, pide, hoyISO),
     ]);
 

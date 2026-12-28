@@ -1,5 +1,7 @@
 import "server-only";
 import type { obtenerContexto } from "@/lib/sesion";
+import { hoy } from "@/lib/fechas";
+import { elegirAnioRenta } from "./anio";
 import { jurisdiccion, peorSemaforo } from "./registro";
 import type { Acumulados, JurisdiccionTributaria, ParametrosAnio, ResultadoTope, Semaforo } from "./tipos";
 
@@ -31,6 +33,12 @@ export async function cargarSemaforo(ctx: Ctx, anio: number, parametros?: Parame
     return { member_id: a.member_id, nombre: a.nombre, topes, estado: peorSemaforo(topes) };
   });
   return { ok: true, anio, jurisdiccion: j, params: p, personas };
+}
+
+/** Año gravable por defecto del país: el actual o, si su UVT aún no está publicada, el último que sí. */
+export async function anioRenta(ctx: Ctx, pais: string = ctx.hogar.pais): Promise<number> {
+  const { data } = await ctx.supabase.from("tax_params").select("anio").eq("pais", pais).eq("publicado", true);
+  return elegirAnioRenta((data ?? []).map((p) => p.anio), Number(hoy().slice(0, 4)));
 }
 
 /** Parámetros tributarios de un país y año, para reusarlos entre varios hogares. */

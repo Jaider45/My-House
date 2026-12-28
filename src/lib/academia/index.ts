@@ -47,7 +47,7 @@ export const GLOSARIO: { termino: string; texto: string }[] = [
   { termino: "Costo de vida", texto: "Lo que cuesta sostener la casa en el mes, por categoría: lo presupuestado o lo gastado si es más." },
   { termino: "UVT", texto: "Unidad de Valor Tributario. La DIAN la fija cada año y con ella se calculan los topes." },
   { termino: "Fondo de emergencia", texto: "Plata guardada para vivir de 3 a 6 meses sin ingresos." },
-  { termino: "GMF o 4 × 1.000", texto: "Impuesto a los movimientos bancarios. La mitad de lo pagado se puede deducir en la renta." },
+  { termino: "GMF o 4 × 1.000", texto: "Impuesto a los movimientos bancarios. Por el año 2026 puedes restar la mitad en la renta. Desde 2027 solo si lo pagas por tu actividad económica." },
   { termino: "Pago fijo", texto: "Un gasto que se repite con el mismo monto: arriendo, servicios, colegio, planes." },
   { termino: "Gasto variable", texto: "Lo que cambia cada mes: mercado, transporte, salidas. Ahí está el margen para ajustar." },
   { termino: "Pronóstico de cierre", texto: "Cuánto habrás gastado el último día del mes si sigues al mismo ritmo." },

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { mensajeError, type Estado } from "@/lib/acciones";
 import { obtenerContexto } from "@/lib/sesion";
+import { anioRenta } from "@/lib/impuestos/servidor";
 import { formatearFechaLarga, hoy } from "@/lib/fechas";
 import { crearClienteServicio } from "@/lib/supabase/servicio";
 import { enviarCorreo, sitio } from "@/lib/correo/enviar";
@@ -53,7 +54,7 @@ export async function enviarReporte(_: Estado, datos: FormData): Promise<Estado>
   const ctx = await obtenerContexto();
   if (!ctx.puedeEditar) return { error: "Tu rol es de solo lectura." };
   const pedido = String(datos.get("anio") ?? "");
-  const anio = /^\d{4}$/.test(pedido) ? Number(pedido) : Number(hoy().slice(0, 4));
+  const anio = /^\d{4}$/.test(pedido) ? Number(pedido) : await anioRenta(ctx);
   const { data: contadores } = await ctx.supabase.from("members").select("nombre, user_id").eq("household_id", ctx.hogar.id).eq("rol", "contador").not("user_id", "is", null);
   if (!contadores?.length) return { error: "Aún no hay un contador en el hogar. Invítalo primero (solo lectura)." };
   const db = crearClienteServicio();

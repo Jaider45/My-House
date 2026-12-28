@@ -10,7 +10,7 @@ import { formatearCOP } from "@/lib/dinero";
 import { formatearFechaLarga, hoy } from "@/lib/fechas";
 import { enviarReporte, guardarDigitos, recordarCertificado } from "./acciones";
 import { estadoSoportes } from "@/lib/impuestos/reporte";
-import { cargarSemaforo, COLOR_SEMAFORO, type SemaforoPersona } from "@/lib/impuestos/servidor";
+import { anioRenta, cargarSemaforo, COLOR_SEMAFORO, type SemaforoPersona } from "@/lib/impuestos/servidor";
 import type { ResultadoTope } from "@/lib/impuestos/tipos";
 import { EnlacesUtiles, OfertaEnLugar, RecomendacionAcademia } from "@/components/ofertas-app";
 
@@ -32,7 +32,9 @@ async function Contenido({ searchParams }: { searchParams: Promise<Params> }) {
   const ctx = await obtenerContexto(); // antes de hoy(): marca el render como dinámico
   const sp = await searchParams;
   const anioActual = Number(hoy().slice(0, 4));
-  const anio = typeof sp.anio === "string" && /^\d{4}$/.test(sp.anio) ? Number(sp.anio) : anioActual;
+  const anio = typeof sp.anio === "string" && /^\d{4}$/.test(sp.anio) ? Number(sp.anio) : await anioRenta(ctx);
+  // Enero: el año nuevo aún no tiene UVT publicada y se muestra el anterior.
+  const enEspera = typeof sp.anio !== "string" && anio < anioActual;
 
   const [semaforo, { data: anios }, { data: etiquetados }, { data: aCargo }, { data: adultos }, { data: calendario }] = await Promise.all([
     cargarSemaforo(ctx, anio),
@@ -159,6 +161,11 @@ async function Contenido({ searchParams }: { searchParams: Promise<Params> }) {
 
       <div className="space-y-4 md:space-y-5">
         {!semaforo.ok && <Aviso tipo="info">{semaforo.motivo}</Aviso>}
+        {semaforo.ok && enEspera && (
+          <Aviso tipo="info">
+            Ves el año {anio}, que se declara en {anio + 1}. Los topes de {anioActual} aparecerán aquí cuando estén confirmados.
+          </Aviso>
+        )}
         {personas.length > 0 && (
           <div
             aria-label="Quién declara"

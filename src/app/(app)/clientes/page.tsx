@@ -5,9 +5,9 @@ import { BotonEnviar } from "@/components/ui/boton-enviar";
 import { FormularioAccion } from "@/components/ui/formulario-accion";
 import { MejoraPlan } from "@/components/mejora-plan";
 import { obtenerContexto } from "@/lib/sesion";
-import { cargarParametros, cargarSemaforo } from "@/lib/impuestos/servidor";
+import { anioRenta, cargarParametros, cargarSemaforo } from "@/lib/impuestos/servidor";
 import { formatearCOP } from "@/lib/dinero";
-import { formatearFecha, hoy } from "@/lib/fechas";
+import { formatearFecha } from "@/lib/fechas";
 import { sitio } from "@/lib/correo/enviar";
 import { cambiarHogar } from "../hogar-activo";
 import { crearEnlaceReferido } from "./acciones";
@@ -34,9 +34,8 @@ const SEMAFORO: Record<string, { texto: string; tono: Tono }> = {
 };
 
 async function Contenido() {
-  const ctx = await obtenerContexto(); // antes de hoy(): marca el render como dinámico
-  const anio = Number(hoy().slice(0, 4));
-  const [{ data: clientes }, { data: firmaCruda }] = await Promise.all([ctx.supabase.rpc("mis_clientes"), ctx.supabase.rpc("mi_firma")]);
+  const ctx = await obtenerContexto(); // primero: marca el render como dinámico
+  const [anio, { data: clientes }, { data: firmaCruda }] = await Promise.all([anioRenta(ctx), ctx.supabase.rpc("mis_clientes"), ctx.supabase.rpc("mi_firma")]);
   const lista = (clientes ?? []) as Cliente[];
   const firma = firmaCruda as Firma | null;
   const { data: solicitud } =

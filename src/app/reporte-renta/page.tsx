@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { obtenerContexto } from "@/lib/sesion";
 import { cargarReporte } from "@/lib/impuestos/reporte-servidor";
+import { anioRenta } from "@/lib/impuestos/servidor";
 import { estadoSoportes } from "@/lib/impuestos/reporte";
 import { formatearCOP } from "@/lib/dinero";
 import { formatearFecha } from "@/lib/fechas";
@@ -28,7 +29,7 @@ async function Reporte({ searchParams }: { searchParams: PageProps<"/reporte-ren
   const ctx = await obtenerContexto();
   const sp = await searchParams;
   const pedido = typeof sp.anio === "string" ? sp.anio : "";
-  const anio = /^\d{4}$/.test(pedido) ? Number(pedido) : Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota", year: "numeric" }).format(new Date()));
+  const anio = /^\d{4}$/.test(pedido) ? Number(pedido) : await anioRenta(ctx);
   const d = await cargarReporte(ctx, anio);
   const personas = [...new Set(d.topes.map((t) => t.persona))];
   return (
