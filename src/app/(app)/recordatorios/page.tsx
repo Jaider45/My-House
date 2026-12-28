@@ -100,20 +100,24 @@ async function Contenido() {
             {lista.map((r) => {
               const cerca = r.fecha <= pronto && r.activo;
               return (
-                <div key={r.clave} className={cx("flex min-h-[76px] flex-wrap items-center gap-3.5 border-b border-divisor py-2.5 last:border-b-0", !r.activo && "opacity-60")}>
+                <div key={r.clave} className={cx("flex min-h-[76px] items-center gap-3.5 border-b border-divisor py-2.5 last:border-b-0", !r.activo && "opacity-60")}>
                   <div className={cx("flex size-14 shrink-0 flex-col items-center justify-center rounded-xl", cerca ? "bg-monte text-arena" : "bg-mosaico text-tinta")}>
                     <b className="text-[22px] leading-none">{Number(r.fecha.slice(8))}</b>
                     <span className="text-xs font-semibold">{mesCorto.format(new Date(`${r.fecha}T00:00:00Z`)).replace(".", "")}</span>
                   </div>
-                  <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <b className="text-[15px]">{r.nombre}</b>
-                    <span className="text-[13px] text-cuerpo">{r.detalle}</span>
+                    <span className="text-[13px] text-cuerpo">
+                      {r.detalle}
+                      {/* En celular el monto va aquí: en su propia columna empujaba el interruptor a otra línea. */}
+                      <b className="text-tinta md:hidden"> · {r.monto ? formatearCOP(r.monto) : "Por definir"}</b>
+                    </span>
                     <span className="flex flex-wrap gap-1.5">
                       <Chip plano>{r.cuando}</Chip>
                       <Chip plano>{r.por}</Chip>
                     </span>
                   </div>
-                  <b className="min-w-[110px] text-right text-[15px]">{r.monto ? formatearCOP(r.monto) : "Por definir"}</b>
+                  <b className="hidden min-w-[110px] text-right text-[15px] md:block">{r.monto ? formatearCOP(r.monto) : "Por definir"}</b>
                   {ctx.puedeEditar && (
                     <FormularioAccion accion={cambiarRecordatorio}>
                       <input type="hidden" name="id" value={r.id} />
@@ -125,11 +129,11 @@ async function Contenido() {
                         aria-checked={r.activo}
                         aria-label={`Recordatorio de ${r.nombre}`}
                         className={cx(
-                          "relative h-[26px] w-11 shrink-0 rounded-full border transition",
+                          "zona-toque relative h-[28px] w-12 shrink-0 rounded-full border transition",
                           r.activo ? "border-monte bg-monte" : "border-control bg-pista",
                         )}
                       >
-                        <span className={cx("absolute top-0.5 size-5 rounded-full bg-white transition-all", r.activo ? "left-5" : "left-0.5 shadow-[0_0_0_1px_var(--color-control)]")} />
+                        <span className={cx("absolute top-0.5 size-[22px] rounded-full bg-white shadow-sm transition-all", r.activo ? "left-[22px]" : "left-0.5 shadow-[0_0_0_1px_var(--color-control)]")} />
                       </button>
                     </FormularioAccion>
                   )}
@@ -225,9 +229,9 @@ function InterruptorCorreo({
         aria-checked={activo}
         aria-label={titulo}
         disabled={!puede}
-        className={cx("relative h-[26px] w-11 shrink-0 rounded-full border transition disabled:opacity-50", activo ? "border-monte bg-monte" : "border-control bg-pista")}
+        className={cx("zona-toque relative h-[28px] w-12 shrink-0 rounded-full border transition disabled:opacity-50", activo ? "border-monte bg-monte" : "border-control bg-pista")}
       >
-        <span className={cx("absolute top-0.5 size-5 rounded-full bg-white transition-all", activo ? "left-5" : "left-0.5 shadow-[0_0_0_1px_var(--color-control)]")} />
+        <span className={cx("absolute top-0.5 size-[22px] rounded-full bg-white shadow-sm transition-all", activo ? "left-[22px]" : "left-0.5 shadow-[0_0_0_1px_var(--color-control)]")} />
       </button>
     </FormularioAccion>
   );

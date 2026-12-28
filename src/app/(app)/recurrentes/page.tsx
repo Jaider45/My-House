@@ -4,7 +4,7 @@ import { PestanasPagos } from "../pestanas-secciones";
 import { obtenerContexto } from "@/lib/sesion";
 import { cargarCatalogos } from "@/lib/catalogos";
 import { formatearCOP, formatearCorto } from "@/lib/dinero";
-import { formatearDia, formatearFecha, formatearMes, hoy, mesDe, rangoMes, sumarMeses } from "@/lib/fechas";
+import { formatearDia, formatearMes, hoy, mesDe, rangoMes, sumarMeses } from "@/lib/fechas";
 import { raizDe } from "@/lib/categorias";
 import { iconoCategoria } from "@/lib/categorias/iconos";
 import { ETIQUETA_FRECUENCIA, fechasEnRango, montoMensual } from "@/lib/recurrentes";
@@ -227,7 +227,7 @@ async function Contenido({ searchParams }: { searchParams: Promise<Record<string
                     {p.id && ctx.puedeEditar ? (
                       <FormularioAccion accion={confirmarMovimiento}>
                         <input type="hidden" name="id" value={p.id} />
-                        <button type="submit" className={cx("chip cursor-pointer", `chip-${TONO[p.estado]}`)} aria-label={`Marcar ${p.nombre} como pagado`}>
+                        <button type="submit" className={cx("chip zona-toque cursor-pointer", `chip-${TONO[p.estado]}`)} aria-label={`Marcar ${p.nombre} como pagado`}>
                           {p.estado} · Pagar
                         </button>
                       </FormularioAccion>
@@ -262,7 +262,7 @@ async function Contenido({ searchParams }: { searchParams: Promise<Record<string
                         </span>
                         <span className="flex flex-col items-end gap-1">
                           <b className={cx("text-[15px] whitespace-nowrap", r.tipo === "ingreso" && "text-ok-tinta")}>{formatearCOP(r.monto)}</b>
-                          {r.activa ? <Chip plano>Próximo: {formatearFecha(r.proxima_fecha)}</Chip> : <Chip tono="alerta">Pausada</Chip>}
+                          {r.activa ? <Chip plano>Próximo {formatearDia(r.proxima_fecha)}</Chip> : <Chip tono="alerta">Pausada</Chip>}
                         </span>
                       </summary>
                       {ctx.puedeEditar && (

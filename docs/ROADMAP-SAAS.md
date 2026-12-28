@@ -240,6 +240,14 @@ baja a Gratis el día 14; cada cobro tiene su factura.
 - **Stripe y USD**, **módulo IRS** (el selector de país de la pantalla 11 queda preparado por el registro de
   jurisdicciones), **modo oscuro** (hoy la app es solo modo claro), **roles personalizados** («Nuevo rol»).
 
+### Versiones futuras (decidido el 2026-12-27: por ahora se mejora lo que ya existe)
+
+- **Asistente conversacional sobre los datos del hogar** (parte C del rediseño del asistente). Hoy el asistente
+  registra comprobantes y pregunta lo que falta (decisión 23); el siguiente paso es responder preguntas como «¿cuánto
+  me queda del mercado?», «¿en qué gasté más este mes?» o «¿llego a fin de mes?». Debe apoyarse en los cálculos que ya
+  existen (`restoDelPresupuesto`, `resumirMes`, `filasPresupuesto`, `src/lib/analisis`) para que las cifras salgan de la
+  app y no las invente el modelo: la IA solo entiende la pregunta y redacta la respuesta. Cuenta para el cupo de IA.
+
 ## 6. Orden y dependencias
 
 ```

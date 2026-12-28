@@ -158,8 +158,8 @@ export function gastoPorMes(movimientos: MovGasto[], categorias: CatAnalisis[], 
 }
 
 export type Periodo = "mes" | "trimestre" | "anio";
-export const PERIODOS: { valor: Periodo; texto: string; meses: number }[] = [
-  { valor: "mes", texto: "Este mes", meses: 1 },
-  { valor: "trimestre", texto: "Últimos 3 meses", meses: 3 },
-  { valor: "anio", texto: "Últimos 12 meses", meses: 12 },
+export const PERIODOS: { valor: Periodo; texto: string; corto: string; meses: number }[] = [
+  { valor: "mes", texto: "Este mes", corto: "Este mes", meses: 1 },
+  { valor: "trimestre", texto: "Últimos 3 meses", corto: "3 meses", meses: 3 },
+  { valor: "anio", texto: "Últimos 12 meses", corto: "12 meses", meses: 12 },
 ];

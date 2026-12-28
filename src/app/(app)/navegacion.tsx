@@ -213,7 +213,7 @@ export function BarraNavegacion({ ruta, extras, datos }: { ruta: string | null; 
         <Link
           href={flotante.href}
           data-guia="boton-flotante"
-          className="fixed right-4 bottom-[calc(90px+env(safe-area-inset-bottom))] z-30 inline-flex h-14 items-center justify-center gap-2 rounded-full bg-teja pr-5 pl-4 text-base font-bold text-[#1b130f] shadow-[0_10px_24px_rgba(224,100,60,0.35)] lg:hidden"
+          className="fixed right-4 bottom-[calc(90px+env(safe-area-inset-bottom))] z-30 inline-flex h-14 items-center justify-center gap-2 rounded-full bg-teja pr-5 pl-4 text-base font-bold text-[#1b130f] shadow-[0_10px_24px_rgba(224,100,60,0.35)] transition active:scale-95 lg:hidden"
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
             <path d="M12 5v14M5 12h14" />
@@ -223,8 +223,11 @@ export function BarraNavegacion({ ruta, extras, datos }: { ruta: string | null; 
       )}
       <nav
         aria-label="Navegación principal"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-borde bg-elevada px-1 pt-1.5 pb-[max(10px,env(safe-area-inset-bottom))] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-borde/70 px-1 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] lg:hidden"
       >
+        {/* Fondo translúcido en una capa aparte: con backdrop-filter en la barra, la línea de carga (`fixed`) de cada
+            enlace quedaría pegada a la barra y no arriba de la pantalla. */}
+        <span aria-hidden className="absolute inset-0 -z-10 bg-elevada/85 backdrop-blur-xl backdrop-saturate-150" />
         {INFERIOR.map((e) => {
           const activo = esActivo(ruta, e);
           return (
@@ -232,12 +235,11 @@ export function BarraNavegacion({ ruta, extras, datos }: { ruta: string | null; 
               key={e.href}
               href={e.href}
               aria-current={activo ? "page" : undefined}
-              className={cx(
-                "flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-lg text-xs leading-4",
-                activo ? "bg-seleccion font-bold text-tinta" : "text-cuerpo",
-              )}
+              className={cx("group flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-[11px] leading-4 transition-colors", activo ? "font-bold text-tinta" : "text-cuerpo")}
             >
-              <Icono nombre={e.icono} tamano={22} relleno={activo} />
+              <span className={cx("flex h-8 w-14 items-center justify-center rounded-full transition-colors", activo ? "bg-seleccion" : "group-active:bg-mosaico")}>
+                <Icono nombre={e.icono} tamano={22} relleno={activo} />
+              </span>
               {e.texto}
               <Pendiente />
             </Link>
@@ -246,13 +248,15 @@ export function BarraNavegacion({ ruta, extras, datos }: { ruta: string | null; 
         <Link
           href="/mas"
           aria-current={enMas ? "page" : undefined}
-          className={cx("flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-lg text-xs leading-4", enMas ? "bg-seleccion font-bold text-tinta" : "text-cuerpo")}
+          className={cx("group flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-[11px] leading-4 transition-colors", enMas ? "font-bold text-tinta" : "text-cuerpo")}
         >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-            <circle cx="5" cy="12" r="1.2" />
-            <circle cx="12" cy="12" r="1.2" />
-            <circle cx="19" cy="12" r="1.2" />
-          </svg>
+          <span className={cx("flex h-8 w-14 items-center justify-center rounded-full transition-colors", enMas ? "bg-seleccion" : "group-active:bg-mosaico")}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+              <circle cx="5" cy="12" r="1.2" />
+              <circle cx="12" cy="12" r="1.2" />
+              <circle cx="19" cy="12" r="1.2" />
+            </svg>
+          </span>
           Más
           <Pendiente />
         </Link>

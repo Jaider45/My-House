@@ -13,14 +13,17 @@ export const metadata: Metadata = {
   title: { default: "My House", template: "%s · My House" },
   description: "Finanzas del hogar: gastos, costo de vida y renta en orden.",
   applicationName: "My House",
-  appleWebApp: { capable: true, title: "My House", statusBarStyle: "black-translucent" },
+  // «default»: el iPhone pinta la barra de estado con letras oscuras y no la monta encima de la app. Con
+  // «black-translucent» el título quedaba debajo de la hora, en blanco sobre fondo claro.
+  appleWebApp: { capable: true, title: "My House", statusBarStyle: "default" },
   formatDetection: { telephone: false },
   // App privada: que ninguna pantalla (acceso, invitaciones) aparezca en buscadores. Ver también robots.ts.
   robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#143d33",
+  // El color de la página: la barra de estado se funde con la app, como en una app nativa.
+  themeColor: "#f2efea",
   viewportFit: "cover",
 };
 

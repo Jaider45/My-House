@@ -82,18 +82,20 @@ export default async function AnalisisGastos({ searchParams }: PageProps<"/gasto
       <Titulo subtitulo="En qué se va la plata de la casa y cuánto se escapa en gastos pequeños">Análisis de gastos</Titulo>
       <PestanasMovimientos activa="/gastos" />
       <div className="flex flex-col gap-4">
-        <nav aria-label="Periodo" className="flex gap-1 self-start rounded-xl bg-mosaico p-1">
+        {/* En celular, control segmentado a todo el ancho con nombres cortos (los largos partían en dos líneas). */}
+        <nav aria-label="Periodo" className="grid grid-cols-3 gap-1 rounded-xl bg-mosaico p-1 md:flex md:self-start">
           {PERIODOS.map((p) => (
             <Link
               key={p.valor}
               href={p.valor === "mes" ? "/gastos" : `/gastos?periodo=${p.valor}`}
               aria-current={p.valor === periodo.valor ? "page" : undefined}
               className={cx(
-                "rounded-lg px-3 py-1.5 text-sm font-semibold",
+                "rounded-lg px-3 py-2 text-center text-sm font-semibold whitespace-nowrap transition-colors md:py-1.5",
                 p.valor === periodo.valor ? "bg-elevada text-tinta shadow-[0_0_0_1px_var(--color-borde)]" : "text-tenue",
               )}
             >
-              {p.texto}
+              <span className="md:hidden">{p.corto}</span>
+              <span className="hidden md:inline">{p.texto}</span>
             </Link>
           ))}
         </nav>

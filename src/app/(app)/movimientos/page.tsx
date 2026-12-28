@@ -435,14 +435,16 @@ async function Contenido({ searchParams }: { searchParams: Promise<Params> }) {
 
             <div className="flex flex-col gap-2 md:hidden">
               {[...porDia.entries()].map(([fecha, items]) => (
-                <section key={fecha} className="flex flex-col gap-2">
-                  <h2 className="mt-2 text-[13px] leading-[18px] font-bold text-cuerpo">
+                // Lista agrupada como en las apps nativas: una tarjeta por día y filas separadas por una línea fina.
+                <section key={fecha} className="flex flex-col gap-1.5">
+                  <h2 className="mt-2 px-1 text-[13px] leading-[18px] font-bold text-cuerpo">
                     {diaLargo(fecha, hoyISO)}
                   </h2>
+                  <div className="overflow-hidden rounded-2xl border border-borde bg-elevada">
                   {items.map((m) => (
                     <div
                       key={m.id}
-                      className="flex min-h-16 items-center gap-3 rounded-[14px] border border-borde bg-elevada px-3.5 py-3"
+                      className="relative flex min-h-16 items-center gap-3 px-3.5 py-3 transition-colors after:absolute after:right-0 after:bottom-0 after:left-[66px] after:h-px after:bg-divisor last:after:hidden has-[>a:active]:bg-mosaico"
                     >
                       <Link
                         href={`/movimientos/${m.id}`}
@@ -475,14 +477,15 @@ async function Contenido({ searchParams }: { searchParams: Promise<Params> }) {
                             etiqueta={m.situacion.texto}
                             tono={m.situacion.tono}
                           />
-                        ) : (
+                        ) : m.situacion.tono !== "ok" ? (
                           <Chip tono={m.situacion.tono}>
                             {m.situacion.texto}
                           </Chip>
-                        )}
+                        ) : null}
                       </span>
                     </div>
                   ))}
+                  </div>
                 </section>
               ))}
             </div>
@@ -510,7 +513,7 @@ function BotonConfirmar({
       <input type="hidden" name="id" value={id} />
       <button
         type="submit"
-        className={cx("chip cursor-pointer", `chip-${tono}`)}
+        className={cx("chip zona-toque cursor-pointer", `chip-${tono}`)}
         aria-label={ingreso ? "Marcar como recibido" : "Marcar como pagado"}
       >
         {etiqueta ? `${etiqueta} · ` : ""}

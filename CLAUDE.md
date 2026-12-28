@@ -131,6 +131,13 @@ sección Admin SaaS del lienzo «My House — Pantallas webapp», `project/Admin
     Los componentes de `src/components/ui` ya traen los estilos: no usar colores de Tailwind (`zinc`, `teal`…).
     Cuidado: dos utilidades de la misma propiedad en un elemento (p. ej. `hidden` + `inline-flex` de `clasesBoton`)
     no se resuelven por orden; envolver en un `<span className="hidden lg:contents">` o usar `!`.
+    **Sensación nativa en celular** (2026-12-27): campos a 16 px en < 768 (regla fuera de capas en `globals.css`; con
+    menos, iPhone hace zoom al tocarlos); barra de estado `default` + `themeColor` del color de la página (con
+    `black-translucent` el título quedaba bajo la hora); sin destello al tocar (`tap-highlight`, `touch-action`);
+    botones chicos con `.zona-toque` (~44 px invisibles); título grande que, al bajar, deja una barra compacta arriba
+    (`TituloGrande` en `Titulo`); barra inferior translúcida con la marca solo detrás del ícono. Un `backdrop-filter`
+    va en una capa de fondo aparte: en el contenedor cambiaría la referencia de lo `fixed` de adentro (la línea de
+    carga). Listas en celular agrupadas por día en una tarjeta con divisores; el chip «Pagado» no se muestra.
 22. Módulos (migración `modulos`): presupuesto = pagos fijos de la categoría + gasto variable (`budgets_goals` tipo
     `presupuesto`, en la interfaz «Gasto variable», se repite cada mes). Los pagos fijos se crean en Pagos → Pagos
     fijos (`FormularioRegla`); el onboarding admite hasta 10 pagos extra con categoría; pronóstico de cierre = max(real + programado, fijos) + ritmo del gasto variable

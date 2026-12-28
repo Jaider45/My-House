@@ -117,10 +117,13 @@ async function Tablero({ searchParams }: { searchParams: Promise<Record<string, 
         {titulo}
       </Titulo>
       <OfertaEnLugar lugar="inicio" />
-      <div className="mb-4 empty:hidden">
-        <RecomendacionAcademia lugar="inicio" />
-      </div>
     </>
+  );
+  // La lección recomendada va después de las cifras del mes: arriba de todo tapaba lo importante (sobre todo en celular).
+  const recomendacion = (
+    <div className="empty:hidden">
+      <RecomendacionAcademia lugar="inicio" />
+    </div>
   );
 
   const editor = (
@@ -141,6 +144,7 @@ async function Tablero({ searchParams }: { searchParams: Promise<Record<string, 
         {encabezado}
         {editor}
         <div className="space-y-4 md:space-y-5">
+          {recomendacion}
           <Vacio
             icono="resumen"
             titulo={`Tu resumen de ${formatearMes(mes).replace(/ de \d{4}$/, "")} está vacío`}
@@ -594,6 +598,8 @@ async function Tablero({ searchParams }: { searchParams: Promise<Record<string, 
             ))}
           </section>
         )}
+
+        {recomendacion}
 
         {conPlan && !reglas.some((g) => g.tipo === "gasto") && ctx.puedeEditar && (
           <Aviso tipo="info">

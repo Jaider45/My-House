@@ -52,9 +52,58 @@
     outline: 2px solid var(--color-teja);
     outline-offset: 2px;
   }
+  /* Sensación de app: sin el destello gris al tocar, sin la espera del doble toque y sin el menú de mantener presionado
+     en botones y enlaces (los botones ya tienen su propio efecto al presionar). */
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+  a,
+  button,
+  [role="button"],
+  label,
+  summary,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+  a,
+  button,
+  [role="button"],
+  summary {
+    -webkit-touch-callout: none;
+  }
+  button,
+  [role="button"],
+  summary {
+    user-select: none;
+  }
+}
+
+/* iPhone hace zoom al tocar un campo con letra de menos de 16 px. Fuera de las capas para ganarle a las utilidades;
+   los campos grandes (el monto de Registrar) conservan su tamaño. */
+@media (max-width: 767px) {
+  :is(input, select, textarea):not([class*="text-[2"], [class*="text-[3"], [class*="text-[4"], [class*="text-xl"], [class*="text-2xl"], [class*="text-3xl"]) {
+    font-size: 16px;
+  }
 }
 
 @layer components {
+  /* Botón pequeño (chip «Vencido · Pagar», interruptor) con zona de toque de ~44 px sin cambiar cómo se ve. */
+  .zona-toque {
+    position: relative;
+    transition: transform 120ms ease;
+  }
+  .zona-toque::after {
+    content: "";
+    position: absolute;
+    inset: -10px -4px;
+  }
+  .zona-toque:active {
+    transform: scale(0.95);
+  }
+
   /* Chip de estado con punto (sin punto: .chip-plano) */
   .chip {
     display: inline-flex;

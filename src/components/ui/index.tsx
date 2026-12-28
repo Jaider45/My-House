@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { Icono, type NombreIcono } from "@/components/marca";
+import { TituloGrande } from "./barra-compacta";
 
 export const cx = (...c: (string | false | null | undefined)[]) =>
   c.filter(Boolean).join(" ");
@@ -257,9 +258,7 @@ export function Titulo({
   return (
     <header className="mb-4 flex flex-wrap items-center gap-3 md:mb-5 md:gap-4">
       <div className="min-w-0 flex-[1_1_200px] md:flex-[1_1_320px]">
-        <h1 className="text-[22px] leading-7 font-bold first-letter:uppercase md:text-[28px] md:leading-[34px]">
-          {children}
-        </h1>
+        <TituloGrande>{children}</TituloGrande>
         {subtitulo && (
           <p className="mt-1 hidden text-base text-cuerpo md:block">
             {subtitulo}
