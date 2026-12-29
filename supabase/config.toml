@@ -398,14 +398,12 @@ enabled = false
 # Obtain from https://clerk.com/setup/supabase
 # domain = "example.clerk.accounts.dev"
 
-# OAuth server configuration
+# Servidor OAuth 2.1 (conector de Claude, decisión 61): Claude se registra solo (registro dinámico), la persona
+# entra a My House y autoriza en /oauth/consent. En la nube: Authentication → OAuth Server (mismos valores).
 [auth.oauth_server]
-# Enable OAuth server functionality
-enabled = false
-# Path for OAuth consent flow UI
+enabled = true
 authorization_url_path = "/oauth/consent"
-# Allow dynamic client registration
-allow_dynamic_registration = false
+allow_dynamic_registration = true
 
 [edge_runtime]
 enabled = true

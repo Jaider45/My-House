@@ -44,7 +44,7 @@ export const LANDINGS = [
 export const RUTAS_APP = new Set([
   "a", "academia", "ajustes", "auth", "ayuda", "categorias", "clientes", "compartir", "comprobantes", "consola", "cuentas",
   "deudas", "dev", "e", "gastos", "guias", "importar", "impuestos", "ingresar", "invitacion", "mantenimiento", "mas", "metas",
-  "mfa", "movimientos", "nueva-contrasena", "o", "onboarding", "panel", "presupuesto", "rapido", "recordatorios",
+  "mfa", "movimientos", "nueva-contrasena", "o", "oauth", "onboarding", "panel", "presupuesto", "rapido", "recordatorios",
   "recuperar", "recurrentes", "registro", "reporte-renta", "salir", "sin-conexion",
 ]);
 

@@ -248,6 +248,15 @@ baja a Gratis el día 14; cada cobro tiene su factura.
   existen (`restoDelPresupuesto`, `resumirMes`, `filasPresupuesto`, `src/lib/analisis`) para que las cifras salgan de la
   app y no las invente el modelo: la IA solo entiende la pregunta y redacta la respuesta. Cuenta para el cupo de IA.
 
+### Conector de My House para Claude (decidido el 2026-12-29; etapa 1 hecha, decisión 61)
+
+Función disponible y gratis en todos los planes para quien usa Claude; el roadmap de arriba sigue igual.
+- **Etapa 1 (hecha): configuración.** Categorías, reglas por comercio (con «probar regla»), recordatorios, pagos fijos y
+  presupuesto de gasto variable, con vista previa y confirmación para lotes y borrados. Ajustes → Conectar con Claude.
+- **Después:** registrar movimientos (por la bandeja «Por revisar»), importar desde Excel, Notion o el correo con los
+  conectores propios de Claude, y responder preguntas sobre gastos (se junta con la parte C de arriba, pero sin gastar
+  cupo de IA de My House: piensa el Claude de la persona).
+
 ## 6. Orden y dependencias
 
 ```

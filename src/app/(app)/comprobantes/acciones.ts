@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { obtenerContexto } from "@/lib/sesion";
+import { cambiarReglaComercio } from "@/lib/configuracion/servidor";
 import { idDe, mensajeError, NO_ENCONTRADO, SOLO_LECTURA, type Estado } from "@/lib/acciones";
 import { formatearCOP } from "@/lib/dinero";
 import { comercioVacio, patronDe, type Decision } from "@/lib/comprobantes";
@@ -171,13 +172,8 @@ export async function deshacerComprobante(_: Estado, datos: FormData): Promise<E
 }
 
 export async function cambiarRegla(_: Estado, datos: FormData): Promise<Estado> {
-  const ctx = await obtenerContexto();
-  if (!ctx.puedeEditar) return { error: SOLO_LECTURA };
   const id = idDe(datos);
   if (!id) return { error: NO_ENCONTRADO };
-  const { data, error } = await ctx.supabase.from("merchant_rules").update({ activa: datos.get("activa") === "1" }).eq("id", id).select("id");
-  if (error) return { error: mensajeError(error) };
-  if (!data.length) return { error: NO_ENCONTRADO };
-  revalidatePath("/comprobantes");
-  return { ok: "Listo." };
+  const r = await cambiarReglaComercio(await obtenerContexto(), id, datos.get("activa") === "1");
+  return r.ok ? { ok: "Listo." } : r;
 }

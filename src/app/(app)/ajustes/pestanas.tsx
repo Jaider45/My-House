@@ -9,6 +9,7 @@ const PESTANAS = [
   { href: "/ajustes/seguridad", texto: "Seguridad" },
   { href: "/ajustes/privacidad", texto: "Privacidad y datos" },
   { href: "/ajustes/plan", texto: "Plan" },
+  { href: "/ajustes/claude", texto: "Claude" },
 ] as const;
 
 /** Submenú de Configuración: cada grupo de ajustes en su propia pantalla, en píldoras (con desplazamiento horizontal en celular). */

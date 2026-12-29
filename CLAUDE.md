@@ -640,6 +640,26 @@ sección Admin SaaS del lienzo «My House — Pantallas webapp», `project/Admin
     manifest ya no se excluyen del matcher del proxy. Las cookies de sesión son por host: al cambiar de dominio hay que
     volver a entrar una vez.
 
+61. Conector para Claude (MCP, 2026-12-29; migración `conector_claude`). Solo configuración: categorías, reglas por
+    comercio, recordatorios, pagos fijos y presupuesto de gasto variable; no registra movimientos ni ve saldos. Gratis en
+    todos los planes. `POST /api/mcp` (`@modelcontextprotocol/sdk`, transporte web sin estado, un servidor por petición,
+    respuestas JSON). **Acceso = OAuth 2.1 de Supabase** (beta; `[auth.oauth_server]` en `config.toml`, en la nube
+    Authentication → OAuth Server, ver `docs/DESPLIEGUE.md` §1.5): Claude se registra solo (registro dinámico), la persona
+    entra y autoriza en `/oauth/consent` (un formulario por botón: el valor del botón que envía no viaja si se
+    deshabilita al enviar). Metadatos en `/.well-known/oauth-protected-resource/api/mcp` y
+    `/.well-known/oauth-authorization-server` (copia de la de Supabase); sin token responde 401 con `WWW-Authenticate`.
+    `abrirAcceso` (`src/lib/conector/acceso.ts`): `getClaims` + AAL2 si hay 2FA + `getUser` (desconectar corta al
+    instante) + `contextoDeToken`: RLS, rol y hogar activo como en la app. **El hook no pone `staff` en tokens de OAuth**
+    (`client_id` en los claims): Claude nunca entra a la consola. Ajustes → Claude: dirección, pasos, conexiones
+    (`listGrants`/`revokeGrant`) y «Lo que cambió Claude». **Lógica compartida**: `src/lib/configuracion/servidor.ts`
+    (esquemas zod + guardar/pausar/eliminar, con `puedeEditar` y `revalidatePath`); las acciones de la app solo leen el
+    FormData y la llaman, y las herramientas (`src/lib/conector/herramientas.ts`) también. Lotes, presupuesto y borrados
+    piden vista previa y `confirmar: true`; categorías con movimientos se archivan. Cada cambio queda en
+    `conector_registro` (inmutable, RLS por hogar) y cuenta para el tope `CAMBIOS_POR_HORA` (120 por hogar). Reglas:
+    `problemaDelPatron` rechaza canales («nequi», «pago pse») y `probar_regla_comercio` muestra a qué movimientos de los
+    últimos 12 meses aplicaría. Prueba local del flujo completo: registro dinámico + PKCE + Playwright (`/oauth/consent`)
+    + llamadas JSON-RPC a `/api/mcp` con el token.
+
 ## Entorno local: problemas conocidos
 - Si el disco se llena mientras Docker descarga imágenes, pueden quedar archivos de 0 bytes en las capas
   (pasó con `storage-api`: migraciones vacías y Storage arrancaba sin tablas). Síntoma: `relation "storage.buckets"

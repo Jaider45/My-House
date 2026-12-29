@@ -1,10 +1,10 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { obtenerContexto } from "@/lib/sesion";
-import { mensajeError, type Estado } from "@/lib/acciones";
+import { type Estado } from "@/lib/acciones";
+import * as config from "@/lib/configuracion/servidor";
 import { digitosAMonto } from "@/lib/dinero";
 
 const esquema = z.object({
@@ -32,14 +32,7 @@ export async function guardarPresupuesto(_: Estado, datos: FormData): Promise<Es
   });
   if (!r.success) return { error: "Datos de presupuesto inválidos. Recarga la página e intenta de nuevo." };
   // «Repetir cada mes» apagado: el presupuesto solo aplica al mes que se está viendo.
-  const soloEsteMes = datos.get("repetir") === "0" && r.data.mes ? `${r.data.mes}-01` : null;
-
-  if (r.data.items.length) {
-    const items = r.data.items.map((i) => ({ ...i, mes: soloEsteMes }));
-    const { error } = await ctx.supabase.rpc("guardar_presupuesto", { p_hogar: ctx.hogar.id, p_items: items });
-    if (error) return { error: mensajeError(error) };
-  }
-  revalidatePath("/presupuesto");
-  revalidatePath("/");
+  const guardado = await config.guardarPresupuesto(ctx, { items: r.data.items, soloMes: datos.get("repetir") === "0" && r.data.mes ? r.data.mes : null });
+  if (guardado.error) return guardado;
   redirect(`/presupuesto${r.data.mes ? `?mes=${r.data.mes}` : ""}`);
 }

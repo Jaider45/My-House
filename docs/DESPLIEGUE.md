@@ -104,6 +104,17 @@ ingresar. Para apagarlo, quita primero la protección en Supabase.
 **Authentication → Attack Protection → Prevent use of leaked passwords** (requiere plan Pro): rechaza contraseñas
 que aparecen en filtraciones conocidas (HaveIBeenPwned). La app ya muestra un medidor de fuerza al crearlas.
 
+### 1.5 Servidor OAuth para el conector de Claude (decisión 61)
+
+1. **Authentication → OAuth Server**: activar «OAuth 2.1 server capabilities», *Authorization Path* `/oauth/consent` y
+   «Allow dynamic client registration» (Claude se registra solo). La pantalla de autorización queda en
+   *Site URL* + ruta: el *Site URL* (Authentication → URL Configuration) debe ser `https://app.myhousecol.co`.
+2. Aplicar la migración `conector_claude` (`npx supabase db push --remote`, primero con `--dry-run`): crea
+   `conector_registro` y cambia el hook para que los tokens de Claude nunca traigan permisos del equipo (`staff`).
+3. Probar: en Claude → Configuración → Conectores → «Agregar conector personalizado» con
+   `https://app.myhousecol.co/api/mcp`, entrar y permitir; en un chat pedir «muéstrame mis categorías de My House».
+   `curl -i -X POST https://app.myhousecol.co/api/mcp` sin token debe responder 401 con `www-authenticate`.
+
 ## 2. Vercel
 
 1. Importa el repositorio `Jaider45/My-House` en <https://vercel.com/new> (framework: Next.js, sin cambios).

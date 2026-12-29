@@ -83,6 +83,16 @@ async function Contenido() {
       </div>
 
       <div className="flex min-w-0 flex-col gap-5">
+        <Tarjeta titulo="Organiza todo conversando con Claude" subtitulo="Gratis: si usas Claude, conéctalo a My House">
+          <p className="text-[15px] text-cuerpo">
+            Pídele que arme tus categorías, cree reglas por comercio, programe pagos fijos y recordatorios o reparta el presupuesto. Antes de
+            cambios grandes te muestra lo que va a hacer. No ve tus movimientos ni saldos.
+          </p>
+          <Link href="/ajustes/claude" className="mt-3 inline-block text-[15px] font-bold underline">
+            Cómo conectarlo
+          </Link>
+        </Tarjeta>
+
         <Tarjeta titulo="Tus datos personales" subtitulo="Ley 1581 de 2012: puedes conocerlos, corregirlos o pedir que los borremos">
           <FormularioEstado accion={solicitarDatos} className="flex flex-col gap-3">
             <Selector etiqueta="Quiero" name="tipo" defaultValue="consulta">

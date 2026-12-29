@@ -493,6 +493,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"conector_registro": {
+                  Row: {
+                    "created_at": string,"herramienta": string,"household_id": string,"id": number,"resumen": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"herramienta": string,"household_id": string,"id"?: never,"resumen": string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"herramienta"?: string,"household_id"?: string,"id"?: never,"resumen"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "conector_registro_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"consentimientos": {
                   Row: {
                     "aceptado": boolean,"agente": string | null,"created_at": string,"id": number,"ip": string | null,"origen": string,"tipo": string,"user_id": string,"version": string
