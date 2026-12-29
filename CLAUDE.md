@@ -648,8 +648,10 @@ sección Admin SaaS del lienzo «My House — Pantallas webapp», `project/Admin
     entra y autoriza en `/oauth/consent` (un formulario por botón: el valor del botón que envía no viaja si se
     deshabilita al enviar). Metadatos en `/.well-known/oauth-protected-resource/api/mcp` y
     `/.well-known/oauth-authorization-server` (copia de la de Supabase); sin token responde 401 con `WWW-Authenticate`.
-    `abrirAcceso` (`src/lib/conector/acceso.ts`): `getClaims` + AAL2 si hay 2FA + `getUser` (desconectar corta al
-    instante) + `contextoDeToken`: RLS, rol y hogar activo como en la app. **El hook no pone `staff` en tokens de OAuth**
+    `abrirAcceso` (`src/lib/conector/acceso.ts`): `getClaims` + `getUser` (desconectar corta al
+    instante) + `contextoDeToken`: RLS, rol y hogar activo como en la app. **2FA**: los tokens de OAuth siempre
+    llegan con `aal1` (Supabase no copia el aal de quien autorizó), así que la 2FA se exige al tocar «Permitir» (proxy +
+    `responderAutorizacion`) y `/api/mcp` solo pide `aal2` a tokens sin `client_id` (los normales de la app). **El hook no pone `staff` en tokens de OAuth**
     (`client_id` en los claims): Claude nunca entra a la consola. Ajustes → Claude: dirección, pasos, conexiones
     (`listGrants`/`revokeGrant`) y «Lo que cambió Claude». **Lógica compartida**: `src/lib/configuracion/servidor.ts`
     (esquemas zod + guardar/pausar/eliminar, con `puedeEditar` y `revalidatePath`); las acciones de la app solo leen el

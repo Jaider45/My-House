@@ -39,10 +39,14 @@ export async function abrirAcceso(request: Request): Promise<Acceso> {
 
   // getClaims verifica la firma con la llave pública del proyecto (JWKS) y la vigencia.
   const { data, error } = await supabase.auth.getClaims(token);
-  const claims = data?.claims as { sub?: string; mfa_activa?: boolean; exigir_2fa?: boolean; aal?: string } | undefined;
+  const claims = data?.claims as
+    | { sub?: string; client_id?: string; mfa_activa?: boolean; exigir_2fa?: boolean; aal?: string }
+    | undefined;
   if (error || !claims?.sub) return { estado: 401, mensaje: "La sesión venció o no es válida. Vuelve a conectar My House." };
-  // Igual que el proxy de la app: con 2FA activa (o exigida al administrador) la sesión debe venir verificada.
-  if ((claims.mfa_activa || claims.exigir_2fa) && claims.aal !== "aal2") {
+  // Los tokens de OAuth siempre llegan con aal1 (Supabase no copia el aal de la sesión que autorizó): la 2FA se exige
+  // al tocar «Permitir» (proxy + `responderAutorizacion`). Un token normal de la app, en cambio, debe venir verificado
+  // como en el proxy: si no, bastaría la contraseña para saltarse la 2FA por aquí.
+  if (!claims.client_id && (claims.mfa_activa || claims.exigir_2fa) && claims.aal !== "aal2") {
     return { estado: 403, mensaje: "Tu cuenta tiene verificación en dos pasos: vuelve a conectar My House y escribe el código al entrar." };
   }
   // Una consulta a Auth por petición: si la persona desconectó Claude (o cerró esa sesión), el token deja de servir
