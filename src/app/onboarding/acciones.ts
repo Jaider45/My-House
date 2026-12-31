@@ -14,6 +14,7 @@ import type { Json } from "@/lib/supabase/database.types";
 import { hoy } from "@/lib/fechas";
 import { aceptaComunicaciones, exigirConsentimiento } from "@/lib/legal/servidor";
 import { primeraDesde } from "@/lib/recurrentes";
+import { dominioCompartido } from "@/lib/dominios";
 import { CATEGORIAS_PAGO, MAX_OTROS, PAGOS_SUGERIDOS } from "./pagos";
 
 const esquema = z.object({
@@ -42,8 +43,12 @@ export async function crearHogar(_: Estado, datos: FormData): Promise<Estado> {
     p_ref: almacen.get("mh_ref")?.value,
   });
   if (error) return { error: mensajeError(error) };
-  almacen.delete("mh_canal");
-  almacen.delete("mh_ref");
+  // Se borran las dos variantes: la del dominio compartido (llegó por el sitio) y la del host (cookies viejas).
+  const dominio = dominioCompartido();
+  for (const name of ["mh_canal", "mh_ref"]) {
+    almacen.delete(name);
+    if (dominio) almacen.delete({ name, path: "/", domain: dominio });
+  }
   // Ciudad y, si la persona aceptó recibirlas al registrarse, las novedades (campañas) del hogar.
   const novedades = await aceptaComunicaciones(supabase, sesion.user.id);
   if (r.data.ciudad || novedades) {

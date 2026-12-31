@@ -21,7 +21,10 @@ type Analitica = {
 };
 
 const MES_LARGO = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
-const CANALES: Record<string, string> = { directo: "Orgánico y directo", contador: "Contadores aliados", "meta-ads": "Meta Ads" };
+const CANALES: Record<string, string> = {
+  directo: "Orgánico y directo", contador: "Contadores aliados", "meta-ads": "Meta Ads", "tiktok-ads": "TikTok Ads", "google-ads": "Google Ads",
+  instagram: "Instagram orgánico", tiktok: "TikTok orgánico", facebook: "Facebook orgánico", whatsapp: "WhatsApp", creadores: "Creadores", alianzas: "Alianzas y empresas", prensa: "Prensa",
+};
 const PERIODOS = [
   [7, "7 días"],
   [30, "30 días"],

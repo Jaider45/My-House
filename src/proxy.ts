@@ -2,7 +2,7 @@ import { ipPermitida } from "@/lib/consola/ips";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { esRutaPublica } from "@/lib/rutas";
-import { APP_URL, HOST_APP, LANDINGS, RUTAS_APP, SITIO_URL, dominiosSeparados, esHostSitio } from "@/lib/dominios";
+import { APP_URL, HOST_APP, LANDINGS, RUTAS_APP, SITIO_URL, dominioCompartido, dominiosSeparados, esHostSitio } from "@/lib/dominios";
 import { COOKIE_ACTIVIDAD, COOKIE_CONFIABLE, HORAS_CONFIABLE, MINUTOS_INACTIVIDAD, opcionesCookieActividad, type ClaimStaff } from "@/lib/consola/permisos";
 
 /**
@@ -20,7 +20,11 @@ export async function proxy(request: NextRequest) {
     }
   }
   const porDominio = separarDominios(request);
-  if (porDominio) return porDominio;
+  if (porDominio) {
+    // En el sitio también: quien llega por un anuncio a una calculadora se registra después en la app.
+    if (esHostSitio(request.headers.get("host"))) marcarLlegada(request, porDominio);
+    return porDominio;
+  }
   let respuesta = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -42,12 +46,7 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const ruta = request.nextUrl.pathname;
 
-  // De dónde llegó la persona (pauta o enlace de referido de un contador): queda en cookies hasta crear el hogar.
-  const utm = request.nextUrl.searchParams.get("utm_source");
-  const ref = request.nextUrl.searchParams.get("ref");
-  const cookieCanal = { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30, secure: process.env.NODE_ENV === "production" } as const;
-  if (utm && /^[\w-]{1,40}$/.test(utm) && !request.cookies.get("mh_canal")) respuesta.cookies.set("mh_canal", utm.toLowerCase(), cookieCanal);
-  if (ref && /^[a-z0-9]{6,12}$/i.test(ref)) respuesta.cookies.set("mh_ref", ref.toUpperCase(), cookieCanal);
+  marcarLlegada(request, respuesta);
 
   const redirigir = (destino: string, conSiguiente = false) => {
     const url = request.nextUrl.clone();
@@ -125,6 +124,19 @@ const LANDINGS_SITIO = new Set<string>(LANDINGS);
  * ruta en el subdominio (enlaces de correos viejos). Las API responden en cualquier dominio: los webhooks no siguen
  * redirecciones. Sin dominios separados (local) no hace nada y la landing está en /sitio.
  */
+/**
+ * De dónde llegó la persona (utm_source de la pauta o `ref` de un enlace de referido): queda en cookies hasta crear el
+ * hogar (onboarding). Con dominios separados la cookie es de todo myhousecol.co, para que la app la lea. Gana el
+ * primer canal; el referido, el último.
+ */
+function marcarLlegada(request: NextRequest, respuesta: NextResponse) {
+  const utm = request.nextUrl.searchParams.get("utm_source");
+  const ref = request.nextUrl.searchParams.get("ref");
+  const opciones = { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30, secure: process.env.NODE_ENV === "production", domain: dominioCompartido() } as const;
+  if (utm && /^[\w-]{1,40}$/.test(utm) && !request.cookies.get("mh_canal")) respuesta.cookies.set("mh_canal", utm.toLowerCase(), opciones);
+  if (ref && /^[a-z0-9]{6,12}$/i.test(ref)) respuesta.cookies.set("mh_ref", ref.toUpperCase(), opciones);
+}
+
 function separarDominios(request: NextRequest): NextResponse | null {
   const host = request.headers.get("host");
   const ruta = request.nextUrl.pathname;

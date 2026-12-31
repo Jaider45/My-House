@@ -55,3 +55,15 @@ export const urlSitio = (ruta: string) => {
   const base = ruta.split("#")[0];
   return (LANDINGS as readonly string[]).includes(base) ? `/sitio${ruta}` : ruta;
 };
+
+/**
+ * Dominio para las cookies que deben pasar del sitio a la app (canal de llegada y referido): la persona llega por un
+ * anuncio a myhousecol.co y se registra en app.myhousecol.co. Solo si la app es subdominio del sitio; si no, `undefined`
+ * (cookie del host actual, como en local).
+ */
+export const dominioCompartido = (hostApp = HOST_APP, hostSitio = HOST_SITIO) => {
+  // El atributo Domain de una cookie no lleva puerto.
+  const app = hostApp.replace(/:\d+$/, "");
+  const sitio = hostSitio.replace(/:\d+$/, "");
+  return app && sitio && app !== sitio && app.endsWith(`.${sitio}`) ? sitio : undefined;
+};
