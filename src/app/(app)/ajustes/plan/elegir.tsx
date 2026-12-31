@@ -169,7 +169,7 @@ function Acciones({ plan, periodo, actual, suscripcion, esAdmin, pago, pruebaDis
         )}
         {pago && <p className="text-center text-xs text-tenue">Con tarjeta o Nequi, aquí mismo: no sales de My House.</p>}
       </form>
-      {pruebaDisponible && !actual && (
+      {pruebaDisponible && !actual && plan.codigo === "familia" && (
         <FormularioAccion accion={iniciarPrueba} className="flex flex-col">
           <BotonEnviar variante="secundario" className="h-11 w-full" pendiente="Activando…">
             Probar {pruebaDias} días gratis

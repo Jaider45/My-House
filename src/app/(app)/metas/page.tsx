@@ -45,7 +45,7 @@ async function Contenido() {
     tieneFuncion("metas"),
   ]);
   const nueva = conMetas ? null : (
-    <MejoraPlan titulo="Metas de ahorro con el plan Familia">
+    <MejoraPlan titulo="Metas de ahorro con los planes Hogar y Familia">
       Fondo de emergencia, estudio, vivienda o vacaciones: cuánto apartar cada mes y si van a tiempo.
     </MejoraPlan>
   );

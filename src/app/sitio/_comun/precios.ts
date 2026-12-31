@@ -6,9 +6,9 @@ import { cacheLife } from "next/cache";
  * base no responde se usan los precios sembrados en la migración `planes`.
  */
 
-export type PreciosPlanes = { familia: number; familiaAnual: number; contador: number };
+export type PreciosPlanes = { hogar: number; hogarAnual: number; familia: number; familiaAnual: number };
 
-const SEMBRADOS: PreciosPlanes = { familia: 19900, familiaAnual: 199000, contador: 99000 };
+const SEMBRADOS: PreciosPlanes = { hogar: 29900, hogarAnual: 299000, familia: 49900, familiaAnual: 499000 };
 
 export async function obtenerPrecios(): Promise<PreciosPlanes> {
   "use cache";
@@ -17,7 +17,7 @@ export async function obtenerPrecios(): Promise<PreciosPlanes> {
   const llave = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !llave) return SEMBRADOS;
   try {
-    const r = await fetch(`${url}/rest/v1/planes?select=codigo,precio_mensual,precio_anual&codigo=in.(familia,contador)`, {
+    const r = await fetch(`${url}/rest/v1/planes?select=codigo,precio_mensual,precio_anual&codigo=in.(hogar,familia)`, {
       headers: { apikey: llave, Authorization: `Bearer ${llave}` },
       signal: AbortSignal.timeout(4000),
     });
@@ -25,9 +25,10 @@ export async function obtenerPrecios(): Promise<PreciosPlanes> {
     const filas = (await r.json()) as { codigo: string; precio_mensual: number; precio_anual: number }[];
     const de = (c: string) => filas.find((f) => f.codigo === c);
     return {
+      hogar: Number(de("hogar")?.precio_mensual) || SEMBRADOS.hogar,
+      hogarAnual: Number(de("hogar")?.precio_anual) || SEMBRADOS.hogarAnual,
       familia: Number(de("familia")?.precio_mensual) || SEMBRADOS.familia,
       familiaAnual: Number(de("familia")?.precio_anual) || SEMBRADOS.familiaAnual,
-      contador: Number(de("contador")?.precio_mensual) || SEMBRADOS.contador,
     };
   } catch {
     return SEMBRADOS;

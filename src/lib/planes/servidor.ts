@@ -45,7 +45,7 @@ export const limitesHogar = cache(async (): Promise<Limites> => {
   return ((planes ?? []).find((p) => p.codigo === codigo)?.limites ?? {}) as Limites;
 });
 
-/** ¿El plan del hogar incluye la función? (metas, renta_reporte, whatsapp). */
-export async function tieneFuncion(clave: "metas" | "renta_reporte" | "whatsapp"): Promise<boolean> {
+/** ¿El plan del hogar incluye la función? (metas, renta_reporte, whatsapp, contador_invitado). */
+export async function tieneFuncion(clave: "metas" | "renta_reporte" | "whatsapp" | "contador_invitado"): Promise<boolean> {
   return (await limitesHogar())[clave] === true;
 }

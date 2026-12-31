@@ -10,6 +10,7 @@ export type Limites = {
   metas?: boolean;
   renta_reporte?: boolean;
   whatsapp?: boolean;
+  contador_invitado?: boolean;
   hogares?: number | null;
   comision_pct?: number | null;
   panel_clientes?: boolean;
@@ -50,6 +51,7 @@ export const LIMITES: { clave: Clave; texto: string; tipo: "numero" | "si_no"; u
   { clave: "metas", texto: "Metas de ahorro y pronóstico", tipo: "si_no", para: "hogar" },
   { clave: "renta_reporte", texto: "Reporte anual de renta", tipo: "si_no", para: "hogar" },
   { clave: "whatsapp", texto: "Registro por WhatsApp", tipo: "si_no", para: "hogar" },
+  { clave: "contador_invitado", texto: "Invita a tu contador gratis", tipo: "si_no", para: "hogar" },
   { clave: "hogares", texto: "Hogares clientes", tipo: "numero", para: "contador" },
   { clave: "panel_clientes", texto: "Panel de clientes", tipo: "si_no", para: "contador" },
   { clave: "descarga_masiva", texto: "Descarga masiva de soportes", tipo: "si_no", para: "contador" },

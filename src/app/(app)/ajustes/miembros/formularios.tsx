@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { AreaTexto, Boton, Campo, Casilla, Selector } from "@/components/ui";
 import { BotonEnviar } from "@/components/ui/boton-enviar";
@@ -19,7 +20,7 @@ const ROLES_INVITACION = [
  * Invitación (ventana «Invitar a alguien al hogar»). No se cierra al crearla: muestra el enlace para compartirlo
  * por WhatsApp o copiarlo (el correo sale solo si hay por dónde enviarlo).
  */
-export function FormularioInvitar() {
+export function FormularioInvitar({ contadorIncluido }: { contadorIncluido: boolean }) {
   const [estado, accion] = useActionState(invitarMiembro, null);
   const [rol, setRol] = useState<string>("editor");
   return (
@@ -27,18 +28,34 @@ export function FormularioInvitar() {
       <Campo etiqueta="Correo o celular" name="destino" placeholder="nombre@correo.com o 300 123 4567" autoComplete="off" required />
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1.5 text-[13px] leading-[18px] font-semibold text-cuerpo">Rol</legend>
-        {ROLES_INVITACION.map((r) => (
-          <label
-            key={r.valor}
-            className={`flex cursor-pointer items-start gap-3 rounded-xl px-3.5 py-3 ${rol === r.valor ? "border-2 border-monte bg-seleccion" : "border border-control"}`}
-          >
-            <input type="radio" name="rol" value={r.valor} checked={rol === r.valor} onChange={() => setRol(r.valor)} className="mt-1 size-[18px] accent-monte" />
-            <span>
-              <b className="block text-[15px]">{r.titulo}</b>
-              <span className="text-sm text-cuerpo">{r.texto}</span>
-            </span>
-          </label>
-        ))}
+        {ROLES_INVITACION.map((r) => {
+          const bloqueado = r.valor === "contador" && !contadorIncluido;
+          return (
+            <label
+              key={r.valor}
+              className={`flex items-start gap-3 rounded-xl px-3.5 py-3 ${bloqueado ? "cursor-default border border-control opacity-70" : "cursor-pointer"} ${rol === r.valor ? "border-2 border-monte bg-seleccion" : bloqueado ? "" : "border border-control"}`}
+            >
+              <input
+                type="radio"
+                name="rol"
+                value={r.valor}
+                checked={rol === r.valor}
+                disabled={bloqueado}
+                onChange={() => setRol(r.valor)}
+                className="mt-1 size-[18px] accent-monte"
+              />
+              <span>
+                <b className="block text-[15px]">{r.titulo}</b>
+                <span className="text-sm text-cuerpo">{r.texto}</span>
+                {bloqueado && (
+                  <Link href="/ajustes/plan" className="mt-1 block text-[13px] font-semibold text-monte underline-offset-4 hover:underline">
+                    Viene gratis con el plan Familia. Ver planes
+                  </Link>
+                )}
+              </span>
+            </label>
+          );
+        })}
       </fieldset>
       <MensajeEstado estado={estado} />
       {estado?.enlace && <CopiarEnlace enlace={estado.enlace} />}

@@ -9,6 +9,7 @@ import { CopiarEnlace, FormularioInvitar } from "./formularios";
 import { PestanasConfiguracion } from "@/app/(app)/ajustes/pestanas";
 import { FormularioAccion } from "@/components/ui/formulario-accion";
 import { BotonGuia } from "@/components/guia/boton-guia";
+import { tieneFuncion } from "@/lib/planes/servidor";
 
 export const metadata = { title: "Miembros" };
 
@@ -19,7 +20,7 @@ export default function Miembros() {
 
 async function Contenido() {
   const ctx = await obtenerContexto();
-  const [{ data: miembros }, { data: invitaciones }] = await Promise.all([
+  const [{ data: miembros }, { data: invitaciones }, contadorIncluido] = await Promise.all([
     ctx.supabase
       .from("members")
       .select("id, nombre, rol, user_id")
@@ -28,6 +29,7 @@ async function Contenido() {
     ctx.esAdmin
       ? ctx.supabase.from("invitations").select("id, email, telefono, rol, token, expira_en").is("aceptada_en", null).order("created_at")
       : Promise.resolve({ data: [] as { id: string; email: string | null; telefono: string | null; rol: RolHogar; token: string; expira_en: string }[] }),
+    tieneFuncion("contador_invitado"),
   ]);
   const todos = miembros ?? [];
   const adultos = todos;
@@ -113,7 +115,7 @@ async function Contenido() {
         {ctx.esAdmin && (
           <>
             <Ventana titulo="Invitar a alguien al hogar" subtitulo="Todos ven el mismo hogar; el rol decide qué puede cambiar." guia="invitar">
-              <FormularioInvitar />
+              <FormularioInvitar contadorIncluido={contadorIncluido} />
             </Ventana>
             <Tarjeta
               guia="invitaciones"

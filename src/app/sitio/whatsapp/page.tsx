@@ -9,7 +9,7 @@ import { obtenerPrecios } from "../_comun/precios";
 
 /**
  * Landing «Registra un gasto en 10 segundos» (diseño «LandingWhatsApp», decisión 60), en myhousecol.co/whatsapp.
- * Lo que promete sale de las decisiones 55–56: escribir, foto/PDF o WhatsApp (plan Familia) y el recordatorio diario.
+ * Lo que promete sale de las decisiones 55–56: escribir, foto/PDF o WhatsApp (planes Hogar y Familia) y el recordatorio diario.
  */
 
 const TITULO = "Registra tus gastos por WhatsApp en 10 segundos · My House";
@@ -30,7 +30,7 @@ const COMPARACION = [
 const PREGUNTAS = [
   { p: "¿Cómo conecto mi WhatsApp?", r: "En la app, Registrar → Por WhatsApp te da un código. Lo mandas desde tu WhatsApp y queda vinculado a tu cuenta: solo tu número puede registrar en tu hogar." },
   { p: "¿Qué le puedo mandar?", r: "Texto como «almuerzo 32 mil» o «pagué la Visa 1.200.000», la foto de una factura, un PDF o la captura de una transferencia. Te responde en el mismo chat lo que registró." },
-  { p: "¿Está en el plan gratis?", r: "El registro por WhatsApp es del plan Familia. En el plan gratis registras escribiendo en la app o con foto (5 lecturas al mes) e importas extractos." },
+  { p: "¿Está en el plan gratis?", r: "El registro por WhatsApp viene con los planes Hogar y Familia. En el plan gratis registras escribiendo en la app o con foto (5 lecturas al mes) e importas extractos." },
   { p: "¿Y si se me olvida registrar?", r: "Le escribes «recordar 8pm» y, si ese día nadie ha registrado nada, My House te escribe a esa hora." },
 ];
 
@@ -262,7 +262,7 @@ export default async function LandingWhatsApp() {
         <Seccion fondo="arena">
           <div className="flex flex-col items-center gap-6 text-center">
             <h2 className={`${H2} max-w-[860px]`}>El próximo gasto, regístralo en 10 segundos.</h2>
-            <p className={`${ENTRADA} max-w-[620px] text-cuerpo`}>Gratis para 1 hogar y 2 personas. El plan Familia, con asistente sin límite y WhatsApp, cuesta {cop(precios.familia)} al mes.</p>
+            <p className={`${ENTRADA} max-w-[620px] text-cuerpo`}>Gratis para 1 hogar y 2 personas. El plan Hogar, con WhatsApp, cuesta {cop(precios.hogar)} al mes.</p>
             <div className="flex w-full flex-wrap justify-center gap-3">
               <a href={REGISTRO} className={boton("primario")}>
                 Empezar gratis

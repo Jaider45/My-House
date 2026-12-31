@@ -196,13 +196,13 @@ export default async function LandingRenta() {
               <Check oscuro>Quitas el acceso cuando quieras</Check>
             </div>
             <Tarjeta oscura className="gap-4! md:p-8!">
-              <b className="text-xl">¿Eres contador?</b>
-              <p className="text-base leading-[25px] text-sobre-monte">Con el plan Contador ves a todos tus hogares clientes en un panel con su semáforo de renta, y ganas comisión por los hogares que lleguen con tu enlace.</p>
+              <b className="text-xl">Tu contador entra gratis</b>
+              <p className="text-base leading-[25px] text-sobre-monte">Viene con el plan Familia: lo invitas como una persona más del hogar y él no paga nada. Tú le entregas el reporte anual listo, sin carpetas ni capturas.</p>
               <div>
-                <span className="text-4xl font-bold tabular-nums">{cop(precios.contador)}</span> <span className="text-sobre-monte">/ mes</span>
+                <span className="text-4xl font-bold tabular-nums">{cop(precios.familia)}</span> <span className="text-sobre-monte">/ mes, o {cop(precios.familiaAnual)} al año</span>
               </div>
               <a href={REGISTRO} className={boton("claro")}>
-                Quiero el plan Contador
+                Probar Familia gratis
               </a>
             </Tarjeta>
           </div>

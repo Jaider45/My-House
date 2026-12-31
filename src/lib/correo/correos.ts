@@ -511,7 +511,7 @@ export function correoMora(d: DatosPlan & { monto: string | null; vencio: string
 export function correoPlanGratis(d: DatosPlan & { motivo: "mora" | "cancelada" }): Contenido {
   return {
     asunto: `${d.hogar} pasó al plan Gratis`,
-    vistaPrevia: "Tus datos siguen ahí. Vuelve a Familia cuando quieras.",
+    vistaPrevia: `Tus datos siguen ahí. Vuelve a ${d.plan} cuando quieras.`,
     etiqueta: "Plan Gratis",
     variables: { nombre: d.nombre, hogar: d.hogar, plan: d.plan },
     icono: { nombre: "casa", tono: "claro" },
@@ -520,8 +520,8 @@ export function correoPlanGratis(d: DatosPlan & { motivo: "mora" | "cancelada" }
       d.motivo === "mora"
         ? `${hola(d.nombre)} no recibimos el pago del plan ${d.plan}, así que ${d.hogar} quedó en el plan Gratis.`
         : `${hola(d.nombre)} como lo pediste, ${d.hogar} quedó en el plan Gratis al terminar el periodo pagado.`,
-    nota: { texto: "Tus movimientos, cuentas y soportes se conservan. Puedes volver al plan Familia en cualquier momento." },
-    botones: [{ texto: "Volver a Familia", url: d.urlPlan }],
+    nota: { texto: `Tus movimientos, cuentas y soportes se conservan. Puedes volver al plan ${d.plan} en cualquier momento.` },
+    botones: [{ texto: `Volver a ${d.plan}`, url: d.urlPlan }],
     ...porqueAdmin(d.hogar),
   };
 }

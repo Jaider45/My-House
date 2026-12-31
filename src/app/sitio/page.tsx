@@ -33,7 +33,7 @@ export const metadata = metadatosLanding("/", TITULO, DESCRIPCION, "inicio");
 
 const PREGUNTAS = [
   { p: "¿Tengo que conectar mi cuenta del banco?", r: "No. Registras a mano, con foto de la factura, por WhatsApp o importando el extracto de tu banco en CSV o PDF. My House nunca te pide claves bancarias." },
-  { p: "¿Lo podemos usar los dos?", r: "Sí. Invitas a tu pareja y los dos registran y ven lo mismo. También puedes darle acceso de solo lectura a tu contador." },
+  { p: "¿Lo podemos usar los dos?", r: "Sí. Invitas a tu pareja y los dos registran y ven lo mismo. Con el plan Familia también le das acceso de solo lectura a tu contador, sin que él pague." },
   { p: "¿Qué es exactamente el número mínimo?", r: "La suma de tus pagos fijos, tus gastos variables esenciales y una cuota para imprevistos. Es lo que la casa necesita cada mes para no atrasarse." },
   { p: "¿Sirve si no declaro renta?", r: "Sí. El control de gastos, pagos y metas funciona igual. Y si algún tope de la DIAN se acerca, la app te lo muestra a tiempo." },
   { p: "¿Dónde quedan mis datos?", r: "Cada hogar solo ve lo suyo, con verificación en dos pasos opcional y tratamiento conforme a la Ley 1581 de 2012. Lo explicamos en la política de privacidad." },
@@ -57,6 +57,7 @@ export default async function LandingMinimo() {
         inLanguage: "es-CO",
         offers: [
           { "@type": "Offer", name: "Gratis", price: "0", priceCurrency: "COP" },
+          { "@type": "Offer", name: "Hogar", price: String(precios.hogar), priceCurrency: "COP" },
           { "@type": "Offer", name: "Familia", price: String(precios.familia), priceCurrency: "COP" },
         ],
       },
@@ -255,7 +256,7 @@ export default async function LandingMinimo() {
           <div className="flex flex-col gap-10">
             <div className="max-w-[720px]">
               <Antetitulo>Planes</Antetitulo>
-              <h2 className={H2}>Empieza gratis. Pasa a Familia cuando lo necesites.</h2>
+              <h2 className={H2}>Empieza gratis. Sube de plan cuando la casa lo pida.</h2>
             </div>
             <div className="grid items-stretch gap-7 md:grid-cols-3 md:gap-6">
               <div className="flex flex-col gap-4 rounded-[20px] border border-borde bg-pagina p-7">
@@ -270,31 +271,32 @@ export default async function LandingMinimo() {
                   Crear mi hogar
                 </a>
               </div>
+              <div className="flex flex-col gap-4 rounded-[20px] border border-borde bg-pagina p-7">
+                <b className="text-lg">Hogar</b>
+                <div className="text-[40px] leading-none font-bold tabular-nums">
+                  {cop(precios.hogar)} <small className="text-[15px] font-semibold">/ mes</small>
+                </div>
+                <p className={`${PARRAFO} text-cuerpo`}>O {cop(precios.hogarAnual)} al año. Para llevar la casa al día sin esfuerzo.</p>
+                <Check>Hasta 3 personas</Check>
+                <Check>40 lecturas de facturas al mes</Check>
+                <Check>Registro por WhatsApp</Check>
+                <Check>Metas de ahorro</Check>
+                <a href={REGISTRO} className={`${boton("fantasma")} mt-auto`}>
+                  Crear mi hogar
+                </a>
+              </div>
               <div className="flex flex-col gap-4 rounded-[20px] bg-monte p-7 text-arena">
                 <b className="text-lg">Familia</b>
                 <div className="text-[40px] leading-none font-bold tabular-nums">
                   {cop(precios.familia)} <small className="text-[15px] font-semibold">/ mes</small>
                 </div>
-                <p className={`${PARRAFO} text-sobre-monte`}>O {cop(precios.familiaAnual)} al año. Todo para llevar la casa y la renta sin esfuerzo.</p>
-                <Check oscuro>Hasta 5 personas</Check>
+                <p className={`${PARRAFO} text-sobre-monte`}>O {cop(precios.familiaAnual)} al año. Todo lo de Hogar, más la renta y tu contador.</p>
+                <Check oscuro>Hasta 6 personas</Check>
                 <Check oscuro>Asistente que lee facturas, sin límite al mes</Check>
-                <Check oscuro>Registro por WhatsApp</Check>
-                <Check oscuro>Metas de ahorro y renta DIAN por persona</Check>
+                <Check oscuro>Renta DIAN por persona y reporte anual</Check>
+                <Check oscuro>Tu contador entra gratis, solo a mirar</Check>
                 <a href={REGISTRO} className={`${boton("claro")} mt-auto`}>
-                  Probar Familia
-                </a>
-              </div>
-              <div className="flex flex-col gap-4 rounded-[20px] border border-borde bg-pagina p-7">
-                <b className="text-lg">Contador</b>
-                <div className="text-[40px] leading-none font-bold tabular-nums">
-                  {cop(precios.contador)} <small className="text-[15px] font-semibold">/ mes</small>
-                </div>
-                <p className={`${PARRAFO} text-cuerpo`}>Para contadores con varios hogares clientes.</p>
-                <Check>Panel con todos tus clientes</Check>
-                <Check>Semáforo de renta DIAN por cliente</Check>
-                <Check>Enlace de referidos con comisión</Check>
-                <a href={urlSitio("/declarar-renta#contador")} className={`${boton("fantasma")} mt-auto`}>
-                  Ver el plan Contador
+                  Probar Familia gratis
                 </a>
               </div>
             </div>

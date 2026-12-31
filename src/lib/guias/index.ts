@@ -622,7 +622,7 @@ export const GUIAS: readonly Guia[] = [
         titulo: "Ahorra con un propósito",
         texto: "Una meta tiene un monto y una fecha; con eso te decimos cuánto apartar cada mes. Toca «Nueva meta».",
         avance: "clic",
-        faltante: "Las metas de ahorro vienen con el plan Familia. Míralo en Configuración → Plan.",
+        faltante: "Las metas de ahorro vienen con los planes Hogar y Familia. Míralo en Configuración → Plan.",
       },
       {
         ruta: "/metas?nuevo=1",

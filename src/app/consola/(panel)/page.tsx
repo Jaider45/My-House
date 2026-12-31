@@ -119,7 +119,7 @@ export default async function PanelConsola({ searchParams }: { searchParams: Pro
         <Indicador
           etiqueta="Hogares pagando"
           valor={(m.pagando ?? 0).toLocaleString("es-CO")}
-          detalle={`${m.pagando_familia ?? 0} Familia · ${m.pagando_contador ?? 0} Contador`}
+          detalle={`${m.pagando_familia ?? 0} Familia · ${Math.max(0, (m.pagando ?? 0) - (m.pagando_familia ?? 0) - (m.pagando_contador ?? 0))} Hogar · ${m.pagando_contador ?? 0} Contador`}
         />
         <Indicador etiqueta="Conversión a pago" valor={m.conversion_pct == null ? "—" : `${m.conversion_pct.toLocaleString("es-CO")} %`} detalle="meta 18 %" />
         <Indicador

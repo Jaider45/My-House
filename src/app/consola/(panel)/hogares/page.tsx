@@ -14,6 +14,7 @@ export const metadata: Metadata = { title: "Hogares" };
 const FILTROS = [
   { valor: "todos", texto: "Todos" },
   { valor: "familia", texto: "Familia" },
+  { valor: "hogar", texto: "Hogar" },
   { valor: "contador", texto: "Contador" },
   { valor: "gratis", texto: "Gratis" },
   { valor: "prueba", texto: "En prueba" },

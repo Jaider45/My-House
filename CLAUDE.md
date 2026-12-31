@@ -662,6 +662,14 @@ sección Admin SaaS del lienzo «My House — Pantallas webapp», `project/Admin
     últimos 12 meses aplicaría. Prueba local del flujo completo: registro dinámico + PKCE + Playwright (`/oauth/consent`)
     + llamadas JSON-RPC a `/api/mcp` con el token.
 
+62. Tres planes para el hogar (2026-12-31; migración `tres_planes`). Gratis (0), **Hogar** (29.900 / 299.000 al año: 3
+    personas, 40 lecturas, 1 GB, metas y WhatsApp) y **Familia** (49.900 / 499.000: 6 personas, lecturas sin tope,
+    5 GB, renta y contador invitado). La prueba sigue dando Familia (el botón de prueba solo sale en esa tarjeta). **El
+    contador es un invitado del hogar, no un cliente**: límite `contador_invitado` (trigger `limite_contador` al invitar
+    con rol contador o pasarle ese rol a alguien; los ya invitados se quedan), sigue sin ocupar cupo de personas. El plan
+    Contador, `/clientes` y las comisiones quedan despublicados, no borrados (decisión 39), para retomarlos.
+    Precio elegido con anclas: Spotify Familiar 30.500, YNAB/Monarch USD 14,99, contador por declaración 200–500 mil.
+
 ## Entorno local: problemas conocidos
 - Si el disco se llena mientras Docker descarga imágenes, pueden quedar archivos de 0 bytes en las capas
   (pasó con `storage-api`: migraciones vacías y Storage arrancaba sin tablas). Síntoma: `relation "storage.buckets"
