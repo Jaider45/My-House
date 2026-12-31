@@ -249,5 +249,6 @@ async function consola(request: NextRequest, respuesta: NextResponse, redirigir:
 
 export const config = {
   // robots.txt y manifest.webmanifest pasan por el proxy: en el dominio principal son otros (separarDominios).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|sw.js|iconos/|.*\\.(?:png|svg|ico|webp|pdf)$).*)"],
+  // /api/salud no pasa: la consulta el monitor de Better Stack, no lleva sesión y cada paso por el proxy gasta CPU.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|sw.js|iconos/|api/salud/|.*\\.(?:png|svg|ico|webp|pdf)$).*)"],
 };
